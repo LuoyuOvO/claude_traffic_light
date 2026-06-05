@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 /// 菜单栏图标管理器
 ///
@@ -143,9 +144,17 @@ class StatusBarIcon {
 
     /// 切换开机自启设置
     ///
-    /// 具体实现在 Task 11 中完成。
+    /// 使用 SMAppService 注册或取消开机自启。
+    /// 根据当前注册状态切换菜单项的勾选状态。
     @objc private func toggleLaunchAtLogin() {
-        // Will be implemented in Task 11
+        guard let menuItem = menu.items.first(where: { $0.action == #selector(toggleLaunchAtLogin) }) else { return }
+        if SMAppService.mainApp.status == .enabled {
+            try? SMAppService.mainApp.unregister()
+            menuItem.state = .off
+        } else {
+            try? SMAppService.mainApp.register()
+            menuItem.state = .on
+        }
     }
 
     /// 退出应用

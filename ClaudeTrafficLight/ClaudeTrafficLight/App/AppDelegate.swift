@@ -42,6 +42,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// - Parameter notification: 应用启动通知
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 请求通知权限
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, error in
+            if let error = error {
+                print("通知权限请求失败: \(error)")
+            }
+        }
+
         // 配置进程扫描结果回调：将扫描数据传递给 SessionManager
         processMonitor.onScanResult = { [weak self] processInfos in
             self?.sessionManager.update(processInfos: processInfos)
