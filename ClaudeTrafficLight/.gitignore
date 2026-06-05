@@ -2,7 +2,7 @@
 .swiftpm/
 Packages/
 Package.resolved
-xcuserdata/
-*.xcodeproj/
+*.xcodeproj/xcuserdata/
 DerivedData/
+.DS_Store
 *.dSYM
