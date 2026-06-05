@@ -1,6 +1,6 @@
 # anatomy.md
 
-> Auto-maintained by OpenWolf. Last scanned: 2026-06-05T09:37:50.516Z
+> Auto-maintained by OpenWolf. Last scanned: 2026-06-05T09:42:07.735Z
 > Files: 20 tracked | Anatomy hits: 0 | Misses: 0
 
 ## ClaudeTrafficLight/
@@ -36,9 +36,9 @@
 
 ## ClaudeTrafficLight/ClaudeTrafficLight/Views/
 
-- `IndicatorBarPanel.swift` — / 浮动指示条窗口 (~1406 tok)
+- `IndicatorBarPanel.swift` — / 浮动指示条窗口 (~1430 tok)
 - `IndicatorBarView.swift` — / 状态指示条 SwiftUI 视图 (~711 tok)
-- `SessionDetailView.swift` — / 会话详情 Popover 内容 (~976 tok)
+- `SessionDetailView.swift` — / 会话详情 Popover 内容 (~1041 tok)
 - `StatusBarIcon.swift` — / 菜单栏图标管理器 (~1254 tok)
 
 ## ClaudeTrafficLight/ClaudeTrafficLightTests/

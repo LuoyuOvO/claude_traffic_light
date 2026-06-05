@@ -163,6 +163,8 @@ class IndicatorBarPanel: NSPanel {
         let newPopover = NSPopover()
         newPopover.contentSize = NSSize(width: 260, height: 220)
         newPopover.behavior = .transient
+        // 强制暗色外观，确保白色文字可见
+        newPopover.appearance = NSAppearance(named: .darkAqua)
         // 嵌入 SessionDetailView 作为内容
         newPopover.contentViewController = NSHostingController(
             rootView: SessionDetailView(session: currentSession) {
