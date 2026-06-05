@@ -44,8 +44,8 @@ class SessionManager {
         // 用于收集本次更新产生的所有事件
         var events: [SessionChangeEvent] = []
 
-        // 将 ProcessInfo 转换为 ClaudeSession
-        let newSessions = processInfos.map { info -> ClaudeSession in
+        // 将 ClaudeProcessInfo 转换为原始计算的会话（状态为瞬时计算值）
+        let rawSessions = processInfos.map { info -> ClaudeSession in
             // 从工作目录提取会话名称
             let name = extractSessionName(from: info.workingDirectory)
             var session = ClaudeSession(
@@ -55,7 +55,7 @@ class SessionManager {
             )
             session.childProcesses = info.childProcesses
             session.cpuUsage = info.cpuUsage
-            // 根据子进程和 CPU 使用率判定初始状态
+            // 根据子进程和 CPU 使用率判定瞬时状态
             session.status = determineStatus(
                 childProcesses: info.childProcesses,
                 cpuUsage: info.cpuUsage
@@ -65,36 +65,52 @@ class SessionManager {
 
         // 检测新增会话：在旧列表中不存在的会话
         let existingIds = Set(sessions.map { $0.id })
-        for session in newSessions where !existingIds.contains(session.id) {
+        for session in rawSessions where !existingIds.contains(session.id) {
             events.append(.added(session))
         }
 
         // 检测移除会话：在新列表中不存在的会话
-        let newIds = Set(newSessions.map { $0.id })
+        let newIds = Set(rawSessions.map { $0.id })
         for session in sessions where !newIds.contains(session.id) {
             events.append(.removed(session))
             // 移除该会话的待确认状态变更记录
             pendingStatusChanges.removeValue(forKey: session.id)
         }
 
-        // 检测状态变化（含防抖逻辑）
-        for newSession in newSessions {
-            if let oldSession = sessions.first(where: { $0.id == newSession.id }) {
-                if let event = checkStatusChange(old: oldSession, new: newSession) {
+        // 检测状态变化（含防抖逻辑），比较已确认状态与瞬时计算状态
+        for rawSession in rawSessions {
+            if let confirmedSession = sessions.first(where: { $0.id == rawSession.id }) {
+                // 用已确认的旧会话状态与瞬时计算的新状态做防抖比较
+                if let event = checkStatusChange(old: confirmedSession, new: rawSession) {
                     events.append(event)
                 }
             }
         }
 
-        // 合并新旧会话数据：保留已有的窗口位置信息
+        // 合并新旧会话数据：保留已确认状态和窗口位置
         var updatedSessions: [ClaudeSession] = []
-        for newSession in newSessions {
-            var session = newSession
+        for rawSession in rawSessions {
+            var session = rawSession
             if let old = sessions.first(where: { $0.id == session.id }) {
+                // 保留已确认的状态（未被防抖确认的状态变更不生效）
+                session.status = old.status
+                session.statusChangedAt = old.statusChangedAt
+                // 保留已有的窗口位置
                 session.windowPosition = old.windowPosition
             }
             updatedSessions.append(session)
         }
+
+        // 应用防抖确认后的状态变更
+        for event in events {
+            if case .statusChanged(let confirmedSession, _) = event {
+                if let index = updatedSessions.firstIndex(where: { $0.id == confirmedSession.id }) {
+                    updatedSessions[index].status = confirmedSession.status
+                    updatedSessions[index].statusChangedAt = confirmedSession.statusChangedAt
+                }
+            }
+        }
+
         sessions = updatedSessions
 
         // 存在事件时触发回调
