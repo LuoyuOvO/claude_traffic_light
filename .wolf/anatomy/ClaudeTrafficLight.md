@@ -1,6 +1,6 @@
 # anatomy.md
 
-> Auto-maintained by OpenWolf. Last scanned: 2026-06-05T09:50:24.260Z
+> Auto-maintained by OpenWolf. Last scanned: 2026-06-05T09:57:38.680Z
 > Files: 20 tracked | Anatomy hits: 0 | Misses: 0
 
 ## ClaudeTrafficLight/
@@ -25,7 +25,7 @@
 
 ## ClaudeTrafficLight/ClaudeTrafficLight/Services/
 
-- `ProcessMonitor.swift` — / Claude 进程扫描原始数据 (~1741 tok)
+- `ProcessMonitor.swift` — / Claude 进程扫描原始数据 (~1724 tok)
 - `SessionManager.swift` — / 会话状态变化事件 (~1972 tok)
 
 ## ClaudeTrafficLight/ClaudeTrafficLight/Utils/

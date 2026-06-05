@@ -83,3 +83,4 @@
 | 17:50 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift | modified determineStatus() | ~266 |
 | 17:51 | Created ClaudeTrafficLightTests/SessionManagerTests.swift | — | ~1589 |
 | 17:52 | Edited ClaudeTrafficLightTests/ProcessMonitorTests.swift | 1→2 lines | ~16 |
+| 17:57 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift | modified findClaudePids() | ~214 |

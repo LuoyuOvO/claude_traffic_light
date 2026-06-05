@@ -136,24 +136,27 @@ class ProcessMonitor {
         return results
     }
 
-    /// 通过 pgrep 查找所有 claude 相关进程的 PID
+    /// 查找所有 claude 进程的 PID
     ///
-    /// 排除 grep 自身和 ClaudeTrafficLight 应用的进程。
+    /// 使用 ps 列出所有进程名为 "claude" 的进程，
+    /// 排除 ClaudeTrafficLight 自身。
+    /// 不使用 pgrep，因为 pgrep 在无 TTY 环境（如 swift run）
+    /// 中会遗漏部分进程。
     ///
     /// - Returns: claude 进程的 PID 数组
     private func findClaudePids() -> [Int32] {
-        // 使用 pgrep 查找 claude 进程，排除 grep 和 ClaudeTrafficLight
-        let output = ShellExecutor.execute("pgrep -fl 'claude' | grep -v 'grep' | grep -v 'ClaudeTrafficLight'")
+        // 使用 ps 匹配精确进程名，排除 ClaudeTrafficLight
+        let output = ShellExecutor.execute(
+            "ps -eo pid,comm | awk '$2 == \"claude\" {print $1}'"
+        )
         // 输出为空说明没有找到
         guard !output.isEmpty else { return [] }
 
         // 逐行解析 PID
         var pids: [Int32] = []
         for line in output.components(separatedBy: "\n") {
-            // 按空白分割，取第一部分作为 PID 字符串
-            let parts = line.trimmingCharacters(in: .whitespaces).components(separatedBy: .whitespaces)
-            // 尝试将 PID 字符串转换为 Int32
-            guard let pidStr = parts.first, let pid = Int32(pidStr) else { continue }
+            let pidStr = line.trimmingCharacters(in: .whitespaces)
+            guard let pid = Int32(pidStr) else { continue }
             pids.append(pid)
         }
         return pids
