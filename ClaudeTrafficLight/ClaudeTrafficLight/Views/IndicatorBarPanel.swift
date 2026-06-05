@@ -22,6 +22,9 @@ class IndicatorBarPanel: NSPanel {
     /// 当前绑定的会话数据
     private var currentSession: ClaudeSession
 
+    /// 点击指示条弹出的 Popover 实例
+    private var popover: NSPopover?
+
     // MARK: - 初始化
 
     /// 创建浮动指示条窗口
@@ -132,7 +135,47 @@ class IndicatorBarPanel: NSPanel {
         self.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
+    // MARK: - 事件响应
+
+    /// 鼠标点击事件处理
+    ///
+    /// 点击指示条时切换 Popover 的显示/隐藏状态。
+    ///
+    /// - Parameter event: 鼠标事件
+    override func mouseDown(with event: NSEvent) {
+        togglePopover()
+    }
+
     // MARK: - 私有方法
+
+    /// 切换 Popover 显示状态
+    ///
+    /// 若 Popover 已显示则关闭；否则创建新的 NSPopover 并展示 SessionDetailView。
+    /// Popover 使用 transient 行为，点击外部区域自动关闭。
+    private func togglePopover() {
+        // 如果 Popover 已经显示，则关闭
+        if let popover = self.popover, popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+
+        // 创建新的 Popover
+        let newPopover = NSPopover()
+        newPopover.contentSize = NSSize(width: 260, height: 220)
+        newPopover.behavior = .transient
+        // 嵌入 SessionDetailView 作为内容
+        newPopover.contentViewController = NSHostingController(
+            rootView: SessionDetailView(session: currentSession) {
+                // 隐藏指示条回调
+                self.orderOut(nil)
+            }
+        )
+        // 相对于当前窗口内容区域定位 Popover
+        if let contentView = self.contentView {
+            newPopover.show(relativeTo: contentView.bounds, of: contentView, preferredEdge: .minY)
+        }
+        self.popover = newPopover
+    }
 
     /// 窗口移动回调
     ///
