@@ -21,7 +21,7 @@ struct IndicatorBarView: View {
             // 会话名称（等宽字体，单行截断）
             Text(session.sessionName)
                 .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(Color(nsColor: .textColor))
+                .foregroundColor(.white)
                 .lineLimit(1)
 
             Spacer()
