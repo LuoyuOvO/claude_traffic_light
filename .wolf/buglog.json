@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "bugs": [
+    {
+      "id": "bug-001",
+      "timestamp": "2026-06-05T09:11:32.843Z",
+      "error_message": "Wrong return value",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift",
+      "root_cause": "Was returning: nil",
+      "fix": "Now returns: .statusChanged(confirmedSession, oldStatus: old.st",
+      "tags": [
+        "auto-detected",
+        "return-value",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:11:32.843Z"
+    },
+    {
+      "id": "bug-002",
+      "timestamp": "2026-06-05T09:12:06.255Z",
+      "error_message": "Significant refactor of ",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 7→8 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:12:06.255Z"
+    },
+    {
+      "id": "bug-003",
+      "timestamp": "2026-06-05T09:12:16.872Z",
+      "error_message": "Wrong reference: ProcessInfo should be ClaudeProcessInfo",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift",
+      "root_cause": "Used \"ProcessInfo\" instead of \"ClaudeProcessInfo\"",
+      "fix": "Changed ProcessInfo → ClaudeProcessInfo",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 5,
+      "last_seen": "2026-06-05T09:13:06.384Z"
+    },
+    {
+      "id": "bug-004",
+      "timestamp": "2026-06-05T09:13:28.166Z",
+      "error_message": "Wrong reference: ProcessInfo should be ClaudeProcessInfo",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift",
+      "root_cause": "Used \"ProcessInfo\" instead of \"ClaudeProcessInfo\"",
+      "fix": "Changed ProcessInfo → ClaudeProcessInfo",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 2,
+      "last_seen": "2026-06-05T09:13:35.174Z"
+    },
+    {
+      "id": "bug-005",
+      "timestamp": "2026-06-05T09:13:40.442Z",
+      "error_message": "Wrong reference: ProcessInfo should be ClaudeProcessInfo",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLightTests/ProcessMonitorTests.swift",
+      "root_cause": "Used \"ProcessInfo\" instead of \"ClaudeProcessInfo\"",
+      "fix": "Changed ProcessInfo → ClaudeProcessInfo",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:13:40.442Z"
+    },
+    {
+      "id": "bug-006",
+      "timestamp": "2026-06-05T09:13:48.856Z",
+      "error_message": "Wrong reference: ProcessInfo should be ClaudeProcessInfo",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLightTests/SessionManagerTests.swift",
+      "root_cause": "Used \"ProcessInfo\" instead of \"ClaudeProcessInfo\"",
+      "fix": "Changed ProcessInfo → ClaudeProcessInfo",
+      "tags": [
+        "auto-detected",
+        "wrong-reference",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:13:48.856Z"
+    },
+    {
+      "id": "bug-007",
+      "timestamp": "2026-06-05T09:15:36.245Z",
+      "error_message": "Significant refactor of ",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift",
+      "root_cause": "12 lines replaced/restructured",
+      "fix": "Rewrote 62→78 lines (12 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:15:36.245Z"
+    },
+    {
+      "id": "bug-008",
+      "timestamp": "2026-06-05T09:28:04.207Z",
+      "error_message": "Significant refactor of ",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/Views/StatusBarIcon.swift",
+      "root_cause": "2 lines replaced/restructured",
+      "fix": "Rewrote 6→14 lines (2 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:28:04.207Z"
+    },
+    {
+      "id": "bug-009",
+      "timestamp": "2026-06-05T09:34:51.608Z",
+      "error_message": "Significant refactor of ",
+      "file": "ClaudeTrafficLight/ClaudeTrafficLight/App/AppDelegate.swift",
+      "root_cause": "6 lines replaced/restructured",
+      "fix": "Rewrote 7→3 lines (6 removed)",
+      "tags": [
+        "auto-detected",
+        "refactor",
+        "swift"
+      ],
+      "related_bugs": [],
+      "occurrences": 1,
+      "last_seen": "2026-06-05T09:34:51.608Z"
+    }
+  ]
+}

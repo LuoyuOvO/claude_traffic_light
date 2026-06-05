@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node .wolf/hooks/session-start.js",
+        "timeout": 5
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "node .wolf/hooks/pre-read.js",
+        "timeout": 5
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node .wolf/hooks/post-read.js",
+        "matcher": "Read",
+        "timeout": 5
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "node .wolf/hooks/pre-write.js",
+        "matcher": "Write",
+        "timeout": 5
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "node .wolf/hooks/post-write.js",
+        "timeout": 10
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "node .wolf/hooks/pre-compact.js",
+        "timeout": 5
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "node .wolf/hooks/session-end.js",
+        "timeout": 5
+      }
+    ],
+    "stop": [
+      {
+        "command": "node .wolf/hooks/stop.js",
+        "timeout": 10
+      }
+    ]
+  }
+}

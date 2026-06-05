@@ -7,7 +7,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "ClaudeTrafficLight",
-            path: "ClaudeTrafficLight"
+            path: "ClaudeTrafficLight",
+            exclude: ["Info.plist"]
         ),
         .testTarget(
             name: "ClaudeTrafficLightTests",

@@ -42,12 +42,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     ///
     /// - Parameter notification: 应用启动通知
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // 请求通知权限
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, error in
-            if let error = error {
-                print("通知权限请求失败: \(error)")
-            }
-        }
+        // 请求通知权限（仅在 App Bundle 环境下可用，SPM 直接运行时跳过）
+        requestNotificationPermission()
 
         // 配置进程扫描结果回调：将扫描数据传递给 SessionManager
         processMonitor.onScanResult = { [weak self] processInfos in
@@ -175,6 +171,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - 系统通知
 
+    /// 安全请求通知权限
+    ///
+    /// 检查是否运行在 App Bundle 中（有 bundleIdentifier），
+    /// 若是则请求通知权限；否则跳过（SPM swift run 环境不支持）。
+    private func requestNotificationPermission() {
+        // SPM 环境下无 bundleIdentifier，调用 UNUserNotificationCenter 会崩溃
+        guard Bundle.main.bundleIdentifier != nil else {
+            print("非 App Bundle 环境，跳过通知权限请求")
+            return
+        }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, error in
+            if let error = error {
+                print("通知权限请求失败: \(error)")
+            }
+        }
+    }
+
     /// 在关键状态变化时发送系统通知
     ///
     /// 当会话从运行中变为空闲（任务完成）或从运行中变为等待（需要确认）时，
@@ -217,7 +230,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             content: content,
             trigger: nil
         )
-        // 提交到通知中心
+        // 提交到通知中心（仅在 App Bundle 环境下可用）
+        guard Bundle.main.bundleIdentifier != nil else { return }
         UNUserNotificationCenter.current().add(request)
     }
 
