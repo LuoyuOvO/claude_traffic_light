@@ -35,7 +35,8 @@ final class ProcessMonitorTests: XCTestCase {
             command: "/usr/local/bin/claude",
             workingDirectory: "/Users/test/project",
             childProcesses: ["node", "bash"],
-            cpuUsage: 15.3
+            cpuUsage: 15.3,
+            processState: "S+"
         )
         // 逐一验证各属性值
         XCTAssertEqual(info.pid, 12345)

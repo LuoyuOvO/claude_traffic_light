@@ -76,3 +76,10 @@
 | 17:37 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Views/IndicatorBarView.swift | 4→4 lines | ~46 |
 | 17:41 | Created ClaudeTrafficLight/ClaudeTrafficLight/Views/SessionDetailView.swift | — | ~1041 |
 | 17:42 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Views/IndicatorBarPanel.swift | modified NSHostingController() | ~136 |
+| 17:47 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift | 12→14 lines | ~81 |
+| 17:48 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift | 12→15 lines | ~142 |
+| 17:48 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift | modified getProcessCPU() | ~198 |
+| 17:49 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift | 7→8 lines | ~91 |
+| 17:50 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift | modified determineStatus() | ~266 |
+| 17:51 | Created ClaudeTrafficLightTests/SessionManagerTests.swift | — | ~1589 |
+| 17:52 | Edited ClaudeTrafficLightTests/ProcessMonitorTests.swift | 1→2 lines | ~16 |

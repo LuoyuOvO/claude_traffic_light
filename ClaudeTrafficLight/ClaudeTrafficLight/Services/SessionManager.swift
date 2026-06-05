@@ -55,8 +55,9 @@ class SessionManager {
             )
             session.childProcesses = info.childProcesses
             session.cpuUsage = info.cpuUsage
-            // 根据子进程和 CPU 使用率判定瞬时状态
+            // 根据进程状态、子进程和 CPU 判定瞬时状态
             session.status = determineStatus(
+                processState: info.processState,
                 childProcesses: info.childProcesses,
                 cpuUsage: info.cpuUsage
             )
@@ -134,15 +135,38 @@ class SessionManager {
     /// 根据子进程列表和 CPU 使用率判定会话状态
     ///
     /// - Parameters:
+    /// 根据进程状态、子进程和 CPU 判定会话状态
+    ///
+    /// 优先使用进程 stat 字段判定：
+    /// - S / S+（Sleeping）→ WAITING（等待用户输入）
+    /// - R / R+（Running）→ RUNNING（正在执行）
+    /// 回退到 CPU 阈值判定作为兜底。
+    ///
+    /// - Parameters:
+    ///   - processState: 进程 stat 字段（如 S+, R+）
     ///   - childProcesses: 子进程名称数组
     ///   - cpuUsage: CPU 使用率百分比
     /// - Returns: 判定出的会话状态
-    private func determineStatus(childProcesses: [String], cpuUsage: Double) -> SessionStatus {
-        // 存在子进程则判定为运行中
-        if !childProcesses.isEmpty { return .running }
-        // CPU 使用率超过阈值也判定为运行中
-        if cpuUsage > AppConstants.runningCPUThreshold { return .running }
-        // 默认为等待状态
+    private func determineStatus(processState: String, childProcesses: [String], cpuUsage: Double) -> SessionStatus {
+        let state = processState.trimmingCharacters(in: .whitespaces)
+
+        // 优先判定：进程 Sleeping → WAITING
+        // S 开头包括 S, S+, Sl, Ss 等 sleeping 变体
+        if state.hasPrefix("S") {
+            return .waiting
+        }
+
+        // 进程 Running → RUNNING
+        // R 开头包括 R, R+ 等 running 变体
+        if state.hasPrefix("R") {
+            return .running
+        }
+
+        // 回退：CPU 高占用 → RUNNING
+        if cpuUsage > AppConstants.runningCPUThreshold {
+            return .running
+        }
+
         return .waiting
     }
 

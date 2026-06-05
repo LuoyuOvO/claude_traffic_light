@@ -18,6 +18,8 @@ struct ClaudeProcessInfo {
     let childProcesses: [String]
     /// CPU 占用百分比
     let cpuUsage: Double
+    /// 进程状态标记（如 S+, R+, S, R）
+    let processState: String
 }
 
 /// 进程扫描器
@@ -119,13 +121,16 @@ class ProcessMonitor {
             let children = getChildProcesses(pid)
             // 获取 CPU 占用
             let cpu = getProcessCPU(pid)
+            // 获取进程状态（S+ 等待输入，R+ 正在运行）
+            let state = getProcessState(pid)
             // 组装 ProcessInfo 并加入结果数组
             results.append(ClaudeProcessInfo(
                 pid: pid,
                 command: command,
                 workingDirectory: cwd,
                 childProcesses: children,
-                cpuUsage: cpu
+                cpuUsage: cpu,
+                processState: state
             ))
         }
         return results
@@ -209,5 +214,18 @@ class ProcessMonitor {
         let output = ShellExecutor.execute("ps -p \(pid) -o %cpu=")
         // 将输出转换为 Double，失败则返回 0.0
         return Double(output.trimmingCharacters(in: .whitespaces)) ?? 0.0
+    }
+
+    /// 获取指定进程的状态标记
+    ///
+    /// 通过 ps 获取进程的 stat 字段：
+    /// - S+ / S : Sleeping（等待输入/事件）
+    /// - R+ / R : Running（正在执行）
+    /// - Z : Zombie（已退出）
+    ///
+    /// - Parameter pid: 目标进程 ID
+    /// - Returns: 进程状态字符串，获取失败返回空字符串
+    private func getProcessState(_ pid: Int32) -> String {
+        return ShellExecutor.execute("ps -p \(pid) -o stat=")
     }
 }

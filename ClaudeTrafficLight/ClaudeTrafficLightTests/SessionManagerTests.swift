@@ -11,22 +11,21 @@ final class SessionManagerTests: XCTestCase {
         var receivedEvents: [SessionChangeEvent] = []
         manager.onSessionsChanged = { _, events in receivedEvents = events }
 
-        // 添加一个无子进程、低 CPU 的会话
+        // 添加一个 Sleeping 状态的会话
         let processInfo = ClaudeProcessInfo(
             pid: 12345,
             command: "claude",
             workingDirectory: "/Users/test/my-project",
             childProcesses: [],
-            cpuUsage: 0.0
+            cpuUsage: 0.0,
+            processState: "S+"
         )
         manager.update(processInfos: [processInfo])
 
-        // 验证会话列表
         XCTAssertEqual(manager.sessions.count, 1)
         XCTAssertEqual(manager.sessions[0].pid, 12345)
         XCTAssertEqual(manager.sessions[0].sessionName, "claude-my-project")
 
-        // 验证事件类型
         XCTAssertEqual(receivedEvents.count, 1)
         if case .added(let session) = receivedEvents[0] {
             XCTAssertEqual(session.pid, 12345)
@@ -45,58 +44,54 @@ final class SessionManagerTests: XCTestCase {
             command: "claude",
             workingDirectory: "/Users/test/proj",
             childProcesses: [],
-            cpuUsage: 0.0
+            cpuUsage: 0.0,
+            processState: "S+"
         )
         manager.update(processInfos: [processInfo])
         XCTAssertEqual(manager.sessions.count, 1)
 
-        // 移除会话
         var receivedEvents: [SessionChangeEvent] = []
         manager.onSessionsChanged = { _, events in receivedEvents = events }
         manager.update(processInfos: [])
 
-        // 验证会话列表清空
         XCTAssertEqual(manager.sessions.count, 0)
         XCTAssertEqual(receivedEvents.count, 1)
         if case .removed = receivedEvents[0] {
-            // 期望 .removed 事件
+            // OK
         } else {
             XCTFail("Expected .removed event")
         }
     }
 
-    // MARK: - 状态变化
+    // MARK: - 状态变化（基于进程 stat 字段）
 
-    /// 测试状态从 waiting 变为 running 时触发 .statusChanged 事件
+    /// 测试状态从 waiting (S+) 变为 running (R+) 时触发 .statusChanged
     func testStatusChange() {
         let manager = SessionManager(debounceCount: 1)
         var receivedEvents: [SessionChangeEvent] = []
         manager.onSessionsChanged = { _, events in receivedEvents = events }
 
-        // 初始状态：无子进程，低 CPU -> waiting
+        // 初始：Sleeping → waiting
         let info1 = ClaudeProcessInfo(
-            pid: 12345,
-            command: "claude",
+            pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
-            childProcesses: [],
-            cpuUsage: 0.0
+            childProcesses: ["node"], cpuUsage: 20.0,
+            processState: "S+"
         )
         manager.update(processInfos: [info1])
+        XCTAssertEqual(manager.sessions[0].status, .waiting)
 
-        // 清空事件，准备检测状态变化
         receivedEvents = []
 
-        // 更新状态：有子进程，高 CPU -> running
+        // 变化：Running → running（即使有子进程+高 CPU，进程状态 R+ 才是 RUNNING）
         let info2 = ClaudeProcessInfo(
-            pid: 12345,
-            command: "claude",
+            pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
-            childProcesses: ["node"],
-            cpuUsage: 10.0
+            childProcesses: ["node"], cpuUsage: 50.0,
+            processState: "R+"
         )
         manager.update(processInfos: [info2])
 
-        // 验证状态已变更
         XCTAssertEqual(manager.sessions[0].status, .running)
         XCTAssertEqual(receivedEvents.count, 1)
         if case .statusChanged(_, let oldStatus) = receivedEvents[0] {
@@ -114,31 +109,58 @@ final class SessionManagerTests: XCTestCase {
         var eventCount = 0
         manager.onSessionsChanged = { _, events in eventCount += events.count }
 
-        // 第一次更新：添加会话（产生 .added 事件）
         let info1 = ClaudeProcessInfo(
-            pid: 12345,
-            command: "claude",
+            pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
-            childProcesses: [],
-            cpuUsage: 0.0
+            childProcesses: [], cpuUsage: 0.0,
+            processState: "S+"
         )
         manager.update(processInfos: [info1])
         XCTAssertEqual(eventCount, 1) // .added
 
-        // 第二次更新：状态变化但防抖未满足（第 1 次）
+        // 状态变化但防抖未满足
         let info2 = ClaudeProcessInfo(
-            pid: 12345,
-            command: "claude",
+            pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
-            childProcesses: ["node"],
-            cpuUsage: 10.0
+            childProcesses: ["node"], cpuUsage: 10.0,
+            processState: "R+"
         )
         manager.update(processInfos: [info2])
-        XCTAssertEqual(eventCount, 1) // 防抖未通过，无新事件
+        XCTAssertEqual(eventCount, 1) // 防抖中
 
-        // 第三次更新：同样的状态变化（第 2 次），防抖通过
+        // 同样变化第二次，防抖通过
         manager.update(processInfos: [info2])
-        XCTAssertEqual(eventCount, 2) // 防抖通过，.statusChanged 事件触发
+        XCTAssertEqual(eventCount, 2)
+    }
+
+    // MARK: - 进程状态判定优先级
+
+    /// 测试 S+ 状态即使有子进程也判定为 waiting
+    func testSleepingWithChildrenIsWaiting() {
+        let manager = SessionManager(debounceCount: 1)
+        let info = ClaudeProcessInfo(
+            pid: 12345, command: "claude",
+            workingDirectory: "/Users/test/proj",
+            childProcesses: ["node", "npm", "python"],
+            cpuUsage: 20.0,
+            processState: "S+"
+        )
+        manager.update(processInfos: [info])
+        XCTAssertEqual(manager.sessions[0].status, .waiting)
+    }
+
+    /// 测试 R+ 状态即使无子进程也判定为 running
+    func testRunningWithoutChildrenIsRunning() {
+        let manager = SessionManager(debounceCount: 1)
+        let info = ClaudeProcessInfo(
+            pid: 12345, command: "claude",
+            workingDirectory: "/Users/test/proj",
+            childProcesses: [],
+            cpuUsage: 1.0,
+            processState: "R+"
+        )
+        manager.update(processInfos: [info])
+        XCTAssertEqual(manager.sessions[0].status, .running)
     }
 
     // MARK: - 会话名称提取
@@ -147,15 +169,12 @@ final class SessionManagerTests: XCTestCase {
     func testSessionNameExtraction() {
         let manager = SessionManager(debounceCount: 1)
         let info = ClaudeProcessInfo(
-            pid: 111,
-            command: "claude",
+            pid: 111, command: "claude",
             workingDirectory: "/Users/luoyu/WS/my/work/api-service",
-            childProcesses: [],
-            cpuUsage: 0.0
+            childProcesses: [], cpuUsage: 0.0,
+            processState: "S+"
         )
         manager.update(processInfos: [info])
-
-        // 验证从路径末尾提取的会话名称
         XCTAssertEqual(manager.sessions[0].sessionName, "claude-api-service")
     }
 }
