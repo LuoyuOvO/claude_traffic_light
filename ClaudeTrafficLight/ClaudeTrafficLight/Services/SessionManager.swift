@@ -1,0 +1,191 @@
+import Foundation
+
+/// 会话状态变化事件
+enum SessionChangeEvent {
+    case added(ClaudeSession)
+    case removed(ClaudeSession)
+    case statusChanged(ClaudeSession, oldStatus: SessionStatus)
+}
+
+/// 会话状态管理器
+///
+/// 接收 ProcessMonitor 的原始数据，维护会话列表，
+/// 检测状态变化并分发事件给 UI 层。
+///
+/// - author: Claude
+/// - date: 2026-06-05
+class SessionManager {
+
+    /// 会话变化回调，参数为当前全部会话列表和本次变化事件数组
+    var onSessionsChanged: (([ClaudeSession], [SessionChangeEvent]) -> Void)?
+
+    /// 当前维护的会话列表
+    private(set) var sessions: [ClaudeSession] = []
+
+    /// 待确认的状态变更记录：[sessionId: (目标状态, 已连续出现次数)]
+    private var pendingStatusChanges: [String: (SessionStatus, Int)] = [:]
+
+    /// 防抖所需连续确认次数
+    private let debounceCount: Int
+
+    /// 初始化会话管理器
+    ///
+    /// - Parameter debounceCount: 状态切换需要连续确认的周期数，默认取 AppConstants 中的值
+    init(debounceCount: Int = AppConstants.statusDebounceCount) {
+        self.debounceCount = debounceCount
+    }
+
+    /// 根据最新扫描到的进程信息更新会话列表
+    ///
+    /// 处理新增、移除和状态变化检测，通过防抖机制过滤瞬时抖动。
+    ///
+    /// - Parameter processInfos: 本次扫描到的 ClaudeProcessInfo 数组
+    func update(processInfos: [ClaudeProcessInfo]) {
+        // 用于收集本次更新产生的所有事件
+        var events: [SessionChangeEvent] = []
+
+        // 将 ProcessInfo 转换为 ClaudeSession
+        let newSessions = processInfos.map { info -> ClaudeSession in
+            // 从工作目录提取会话名称
+            let name = extractSessionName(from: info.workingDirectory)
+            var session = ClaudeSession(
+                pid: info.pid,
+                sessionName: name,
+                workingDirectory: info.workingDirectory
+            )
+            session.childProcesses = info.childProcesses
+            session.cpuUsage = info.cpuUsage
+            // 根据子进程和 CPU 使用率判定初始状态
+            session.status = determineStatus(
+                childProcesses: info.childProcesses,
+                cpuUsage: info.cpuUsage
+            )
+            return session
+        }
+
+        // 检测新增会话：在旧列表中不存在的会话
+        let existingIds = Set(sessions.map { $0.id })
+        for session in newSessions where !existingIds.contains(session.id) {
+            events.append(.added(session))
+        }
+
+        // 检测移除会话：在新列表中不存在的会话
+        let newIds = Set(newSessions.map { $0.id })
+        for session in sessions where !newIds.contains(session.id) {
+            events.append(.removed(session))
+            // 移除该会话的待确认状态变更记录
+            pendingStatusChanges.removeValue(forKey: session.id)
+        }
+
+        // 检测状态变化（含防抖逻辑）
+        for newSession in newSessions {
+            if let oldSession = sessions.first(where: { $0.id == newSession.id }) {
+                if let event = checkStatusChange(old: oldSession, new: newSession) {
+                    events.append(event)
+                }
+            }
+        }
+
+        // 合并新旧会话数据：保留已有的窗口位置信息
+        var updatedSessions: [ClaudeSession] = []
+        for newSession in newSessions {
+            var session = newSession
+            if let old = sessions.first(where: { $0.id == session.id }) {
+                session.windowPosition = old.windowPosition
+            }
+            updatedSessions.append(session)
+        }
+        sessions = updatedSessions
+
+        // 存在事件时触发回调
+        if !events.isEmpty {
+            onSessionsChanged?(sessions, events)
+        }
+    }
+
+    /// 更新指定会话的窗口位置
+    ///
+    /// - Parameters:
+    ///   - sessionId: 目标会话 ID
+    ///   - position: 新的窗口坐标
+    func updatePosition(sessionId: String, position: NSPoint) {
+        // 根据 ID 查找会话并更新位置
+        if let index = sessions.firstIndex(where: { $0.id == sessionId }) {
+            sessions[index].windowPosition = position
+        }
+    }
+
+    /// 根据子进程列表和 CPU 使用率判定会话状态
+    ///
+    /// - Parameters:
+    ///   - childProcesses: 子进程名称数组
+    ///   - cpuUsage: CPU 使用率百分比
+    /// - Returns: 判定出的会话状态
+    private func determineStatus(childProcesses: [String], cpuUsage: Double) -> SessionStatus {
+        // 存在子进程则判定为运行中
+        if !childProcesses.isEmpty { return .running }
+        // CPU 使用率超过阈值也判定为运行中
+        if cpuUsage > AppConstants.runningCPUThreshold { return .running }
+        // 默认为等待状态
+        return .waiting
+    }
+
+    /// 检查会话状态变化，实现防抖逻辑
+    ///
+    /// 连续 debounceCount 次检测到同一状态变化才确认生效，
+    /// 避免瞬时抖动导致 UI 闪烁。
+    ///
+    /// - Parameters:
+    ///   - old: 旧会话快照
+    ///   - new: 新会话快照
+    /// - Returns: 确认后的状态变化事件，未确认返回 nil
+    private func checkStatusChange(old: ClaudeSession, new: ClaudeSession) -> SessionChangeEvent? {
+        // 状态未变化则无需处理
+        guard new.status != old.status else { return nil }
+
+        // 检查是否已有待确认的同方向状态变更
+        if let pending = pendingStatusChanges[new.id], pending.0 == new.status {
+            // 同方向，累加计数
+            let newCount = pending.1 + 1
+            if newCount >= debounceCount {
+                // 达到防抖阈值，确认状态变更
+                pendingStatusChanges.removeValue(forKey: new.id)
+                var confirmedSession = new
+                confirmedSession.statusChangedAt = Date()
+                return .statusChanged(confirmedSession, oldStatus: old.status)
+            } else {
+                // 未达阈值，继续等待
+                pendingStatusChanges[new.id] = (new.status, newCount)
+                return nil
+            }
+        } else {
+            // 新方向或首次检测，初始化计数为 1
+            if debounceCount <= 1 {
+                // 防抖阈值为 1，首次检测即确认
+                var confirmedSession = new
+                confirmedSession.statusChangedAt = Date()
+                return .statusChanged(confirmedSession, oldStatus: old.status)
+            } else {
+                pendingStatusChanges[new.id] = (new.status, 1)
+                return nil
+            }
+        }
+    }
+
+    /// 从工作目录路径中提取会话名称
+    ///
+    /// 取路径最后一个目录组件作为会话标识，例如：
+    /// `/Users/test/my-project` -> `claude-my-project`
+    ///
+    /// - Parameter path: 工作目录完整路径
+    /// - Returns: 格式化的会话名称
+    private func extractSessionName(from path: String) -> String {
+        // 按路径分隔符拆分，取最后一个组件
+        let components = path.split(separator: "/")
+        if let last = components.last {
+            return "claude-\(last)"
+        }
+        // 路径为空或无效时使用哈希值作为兜底
+        return "claude-\(path.hash)"
+    }
+}
