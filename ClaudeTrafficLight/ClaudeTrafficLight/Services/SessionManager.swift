@@ -46,8 +46,8 @@ class SessionManager {
 
         // 将 ClaudeProcessInfo 转换为原始计算的会话（状态为瞬时计算值）
         let rawSessions = processInfos.map { info -> ClaudeSession in
-            // 从工作目录提取会话名称
-            let name = extractSessionName(from: info.workingDirectory)
+            // 从工作目录和 PID 提取唯一会话名称
+            let name = extractSessionName(from: info.workingDirectory, pid: info.pid)
             var session = ClaudeSession(
                 pid: info.pid,
                 sessionName: name,
@@ -217,20 +217,23 @@ class SessionManager {
         }
     }
 
-    /// 从工作目录路径中提取会话名称
+    /// 从工作目录路径和 PID 中提取会话名称
     ///
-    /// 取路径最后一个目录组件作为会话标识，例如：
-    /// `/Users/test/my-project` -> `claude-my-project`
+    /// 取路径最后一个目录组件作为基础名称，附加 PID 后缀确保唯一性。
+    /// 例如：`/Users/test/my-project` PID 24443 -> `claude-my-project (24443)`
+    /// 即使两个会话在同一目录下运行，PID 不同也能区分。
     ///
-    /// - Parameter path: 工作目录完整路径
-    /// - Returns: 格式化的会话名称
-    private func extractSessionName(from path: String) -> String {
+    /// - Parameters:
+    ///   - path: 工作目录完整路径
+    ///   - pid: 进程 ID，用于后缀区分同名会话
+    /// - Returns: 格式化的唯一会话名称
+    private func extractSessionName(from path: String, pid: Int32) -> String {
         // 按路径分隔符拆分，取最后一个组件
         let components = path.split(separator: "/")
         if let last = components.last {
-            return "claude-\(last)"
+            return "claude-\(last) (\(pid))"
         }
-        // 路径为空或无效时使用哈希值作为兜底
-        return "claude-\(path.hash)"
+        // 路径为空或无效时使用 PID 作为兜底
+        return "claude-\(pid)"
     }
 }

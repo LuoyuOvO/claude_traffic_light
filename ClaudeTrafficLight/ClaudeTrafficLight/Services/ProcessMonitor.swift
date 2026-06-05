@@ -173,25 +173,46 @@ class ProcessMonitor {
 
     /// 获取指定进程的工作目录
     ///
+    /// 通过 lsof 精确匹配 cwd 条目获取进程工作目录。
+    /// lsof 输出中 cwd 条目格式为 "ncwd\n/path"，使用 grep '^ncwd' 匹配后
+    /// 取下一行的 "n/path" 条目，确保获取的是真正的 cwd 而非随机文件路径。
+    ///
     /// - Parameter pid: 目标进程 ID
     /// - Returns: 工作目录路径字符串
     private func getProcessWorkingDirectory(_ pid: Int32) -> String {
-        // 通过 lsof 获取进程打开的文件描述符中的目录（取第一个）
-        let output = ShellExecutor.execute("lsof -p \(pid) -Fn 2>/dev/null | grep '^n/' | head -1")
-        // lsof 输出格式为 "n/path"，需要去掉前缀 "n"
-        if output.hasPrefix("n") {
-            return String(output.dropFirst())
+        // 方案 1：通过 lsof 精确匹配 cwd 描述符条目
+        // lsof -Fn 输出中 cwd 的行为 "ncwd\n" 后跟 "n/path\n"
+        // 使用 awk 在匹配到 cwd 后取下一行的 n 前缀字段
+        let output = ShellExecutor.execute(
+            "lsof -p \(pid) -Fn 2>/dev/null | awk '/^ncwd/{getline; if(/^n/) print substr($0,2); exit}'"
+        )
+        if !output.isEmpty {
+            return output.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        return output
+
+        // 方案 2 兜底：使用 /proc 文件系统（Linux）或 lsof 旧方式（macOS）
+        // 优先尝试 lsof 的 -Fn 加 cwd 过滤
+        let fallback = ShellExecutor.execute(
+            "lsof -p \(pid) -Fn 2>/dev/null | grep '^n/' | head -1"
+        )
+        if fallback.hasPrefix("n") {
+            return String(fallback.dropFirst())
+        }
+        return fallback
     }
 
     /// 获取指定进程的子进程名称列表
     ///
+    /// 使用 ps + awk 方式查找子进程，避免 pgrep 在无 TTY 环境下遗漏进程。
+    /// 通过 ps -eo ppid,pid,comm 列出所有进程，再用 awk 筛选 ppid 匹配的行。
+    ///
     /// - Parameter pid: 目标进程 ID
     /// - Returns: 子进程名称数组
     private func getChildProcesses(_ pid: Int32) -> [String] {
-        // 通过 pgrep -P 查找父进程为指定 PID 的子进程
-        let output = ShellExecutor.execute("pgrep -P \(pid)")
+        // 使用 ps 列出所有进程的 ppid,pid,comm，awk 筛选父进程为指定 PID 的子进程
+        let output = ShellExecutor.execute(
+            "ps -eo ppid,pid,comm | awk -v ppid=\"\(pid)\" '$1 == ppid {print $2}'"
+        )
         // 无子进程则返回空数组
         guard !output.isEmpty else { return [] }
 

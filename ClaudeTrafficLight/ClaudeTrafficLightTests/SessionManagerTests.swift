@@ -24,7 +24,7 @@ final class SessionManagerTests: XCTestCase {
 
         XCTAssertEqual(manager.sessions.count, 1)
         XCTAssertEqual(manager.sessions[0].pid, 12345)
-        XCTAssertEqual(manager.sessions[0].sessionName, "claude-my-project")
+        XCTAssertEqual(manager.sessions[0].sessionName, "claude-my-project (12345)")
 
         XCTAssertEqual(receivedEvents.count, 1)
         if case .added(let session) = receivedEvents[0] {
@@ -189,6 +189,6 @@ final class SessionManagerTests: XCTestCase {
             processState: "S+"
         )
         manager.update(processInfos: [info])
-        XCTAssertEqual(manager.sessions[0].sessionName, "claude-api-service")
+        XCTAssertEqual(manager.sessions[0].sessionName, "claude-api-service (111)")
     }
 }

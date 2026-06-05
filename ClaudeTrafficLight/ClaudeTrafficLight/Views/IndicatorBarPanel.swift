@@ -43,8 +43,16 @@ class IndicatorBarPanel: NSPanel {
         self.positionStore = positionStore
         self.currentSession = session
 
-        // 根据会话名称长度估算窗口宽度，最小 180pt
-        let estimatedWidth: CGFloat = max(180, CGFloat(session.sessionName.count) * 8 + 140)
+        // 使用 NSString.boundingRect 精确计算文本宽度，避免中文字符/等宽字体估算偏差
+        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let textWidth = (session.sessionName as NSString).boundingRect(
+            with: NSSize(width: .greatestFiniteMagnitude, height: AppConstants.indicatorHeight),
+            options: .usesLineFragmentOrigin,
+            attributes: [.font: font],
+            context: nil
+        ).width
+        // 最终宽度 = 文本宽度 + 状态圆点 + 内边距 + 安全余量，最小 180pt
+        let estimatedWidth: CGFloat = max(180, textWidth + AppConstants.dotSize + AppConstants.indicatorPadding * 2 + 100)
         // 创建初始 frame
         let frame = NSRect(
             x: 0, y: 0,
