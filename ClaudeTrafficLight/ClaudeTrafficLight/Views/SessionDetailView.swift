@@ -50,6 +50,8 @@ struct SessionDetailView: View {
 
             // 运行时长（使用 _ = refreshTick 触发实时刷新）
             DetailRow(label: "运行时长", value: { _ = refreshTick; return session.formattedDuration }())
+            // CPU 使用率（实时刷新）
+            DetailRow(label: "CPU", value: { _ = refreshTick; return String(format: "%.1f%%", session.cpuUsage) }())
             // 进程 ID
             DetailRow(label: "PID", value: "\(session.pid)")
             // 子进程列表

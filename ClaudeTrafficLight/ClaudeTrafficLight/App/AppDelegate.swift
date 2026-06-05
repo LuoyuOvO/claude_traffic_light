@@ -209,12 +209,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             // 从运行中变为空闲：任务完成
             title = "任务完成 ✅"
             body = "\(session.sessionName) 任务执行完毕"
-        case (.running, .waiting):
-            // 从运行中变为等待：需要确认
-            title = "需要确认 ⚠️"
-            body = "\(session.sessionName) 正在等待你的输入"
         default:
-            // 其他状态转换不发送通知
+            // 其他状态转换（含变为 WAITING）不发送通知
             return
         }
 

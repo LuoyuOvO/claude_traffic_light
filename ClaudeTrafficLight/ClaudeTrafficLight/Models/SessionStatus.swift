@@ -23,7 +23,7 @@ enum SessionStatus: String, CaseIterable, Equatable {
         case .running:
             return NSColor(red: 0.91, green: 0.30, blue: 0.24, alpha: 1.0)   // #E74C3C
         case .waiting:
-            return NSColor(red: 0.95, green: 0.61, blue: 0.07, alpha: 1.0)   // #F39C12
+            return NSColor(red: 0.18, green: 0.80, blue: 0.44, alpha: 1.0)   // #2ECC71 绿色
         }
     }
 
