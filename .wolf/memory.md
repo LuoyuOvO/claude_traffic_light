@@ -84,3 +84,7 @@
 | 17:51 | Created ClaudeTrafficLightTests/SessionManagerTests.swift | — | ~1589 |
 | 17:52 | Edited ClaudeTrafficLightTests/ProcessMonitorTests.swift | 1→2 lines | ~16 |
 | 17:57 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/ProcessMonitor.swift | modified findClaudePids() | ~214 |
+| 18:00 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Utils/Constants.swift | 2→2 lines | ~22 |
+| 18:01 | Edited ClaudeTrafficLight/ClaudeTrafficLight/Services/SessionManager.swift | modified determineStatus() | ~319 |
+| 18:02 | Edited ClaudeTrafficLight/ClaudeTrafficLightTests/SessionManagerTests.swift | modified testSleepingWithHighCPUIsRunning() | ~276 |
+| 18:02 | Edited ClaudeTrafficLightTests/SessionManagerTests.swift | 19→19 lines | ~178 |

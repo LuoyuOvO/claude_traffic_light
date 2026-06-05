@@ -135,12 +135,13 @@ class SessionManager {
     /// 根据子进程列表和 CPU 使用率判定会话状态
     ///
     /// - Parameters:
-    /// 根据进程状态、子进程和 CPU 判定会话状态
+    /// 根据进程状态和 CPU 判定会话状态
     ///
-    /// 优先使用进程 stat 字段判定：
-    /// - S / S+（Sleeping）→ WAITING（等待用户输入）
-    /// - R / R+（Running）→ RUNNING（正在执行）
-    /// 回退到 CPU 阈值判定作为兜底。
+    /// 判定优先级：
+    /// 1. R / R+（Running）→ RUNNING
+    /// 2. S / S+（Sleeping）且 CPU > 3% → RUNNING（正在推理生成，因 I/O 等待显示为 S）
+    /// 3. S / S+（Sleeping）且 CPU ≤ 3% → WAITING（真正等待用户输入）
+    /// 4. 兜底：CPU > 阈值 → RUNNING
     ///
     /// - Parameters:
     ///   - processState: 进程 stat 字段（如 S+, R+）
@@ -150,19 +151,23 @@ class SessionManager {
     private func determineStatus(processState: String, childProcesses: [String], cpuUsage: Double) -> SessionStatus {
         let state = processState.trimmingCharacters(in: .whitespaces)
 
-        // 优先判定：进程 Sleeping → WAITING
-        // S 开头包括 S, S+, Sl, Ss 等 sleeping 变体
-        if state.hasPrefix("S") {
-            return .waiting
-        }
-
         // 进程 Running → RUNNING
-        // R 开头包括 R, R+ 等 running 变体
         if state.hasPrefix("R") {
             return .running
         }
 
-        // 回退：CPU 高占用 → RUNNING
+        // 进程 Sleeping 但 CPU 超阈值 → RUNNING
+        // Claude Code 推理时因 I/O 等待常显示为 S+，但 CPU 仍然较高
+        if state.hasPrefix("S") && cpuUsage > AppConstants.runningCPUThreshold {
+            return .running
+        }
+
+        // 进程 Sleeping 且 CPU 低 → WAITING
+        if state.hasPrefix("S") {
+            return .waiting
+        }
+
+        // 兜底：CPU 高占用 → RUNNING
         if cpuUsage > AppConstants.runningCPUThreshold {
             return .running
         }

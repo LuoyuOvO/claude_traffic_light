@@ -71,11 +71,11 @@ final class SessionManagerTests: XCTestCase {
         var receivedEvents: [SessionChangeEvent] = []
         manager.onSessionsChanged = { _, events in receivedEvents = events }
 
-        // 初始：Sleeping → waiting
+        // 初始：Sleeping + 低 CPU → waiting
         let info1 = ClaudeProcessInfo(
             pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
-            childProcesses: ["node"], cpuUsage: 20.0,
+            childProcesses: ["node"], cpuUsage: 0.4,
             processState: "S+"
         )
         manager.update(processInfos: [info1])
@@ -83,7 +83,7 @@ final class SessionManagerTests: XCTestCase {
 
         receivedEvents = []
 
-        // 变化：Running → running（即使有子进程+高 CPU，进程状态 R+ 才是 RUNNING）
+        // 变化：Running (R+) → running
         let info2 = ClaudeProcessInfo(
             pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
@@ -135,14 +135,28 @@ final class SessionManagerTests: XCTestCase {
 
     // MARK: - 进程状态判定优先级
 
-    /// 测试 S+ 状态即使有子进程也判定为 waiting
-    func testSleepingWithChildrenIsWaiting() {
+    /// 测试 S+ + 高 CPU（如正在推理）判定为 running
+    func testSleepingWithHighCPUIsRunning() {
         let manager = SessionManager(debounceCount: 1)
         let info = ClaudeProcessInfo(
             pid: 12345, command: "claude",
             workingDirectory: "/Users/test/proj",
             childProcesses: ["node", "npm", "python"],
-            cpuUsage: 20.0,
+            cpuUsage: 12.0,
+            processState: "S+"
+        )
+        manager.update(processInfos: [info])
+        XCTAssertEqual(manager.sessions[0].status, .running)
+    }
+
+    /// 测试 S+ + 低 CPU（如空闲等待输入）判定为 waiting
+    func testSleepingWithLowCPUIsWaiting() {
+        let manager = SessionManager(debounceCount: 1)
+        let info = ClaudeProcessInfo(
+            pid: 12345, command: "claude",
+            workingDirectory: "/Users/test/proj",
+            childProcesses: ["node", "npm"],
+            cpuUsage: 0.4,
             processState: "S+"
         )
         manager.update(processInfos: [info])
