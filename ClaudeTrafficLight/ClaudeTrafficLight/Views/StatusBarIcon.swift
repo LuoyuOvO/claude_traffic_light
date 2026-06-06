@@ -40,13 +40,9 @@ class StatusBarIcon {
         // 创建菜单
         self.menu = NSMenu()
 
-        // 设置图标为系统交通灯符号
+        // 设置图标为手绘交通灯（trafficlight SF Symbol 在当前系统不可用，手动绘制）
         if let button = statusItem.button {
-            button.image = NSImage(
-                systemSymbolName: "trafficlight",
-                accessibilityDescription: "Claude Traffic Light"
-            )
-            button.image?.size = NSSize(width: 18, height: 18)
+            button.image = Self.trafficLightImage()
         }
 
         // 应用标题（不可点击，仅展示）
@@ -79,28 +75,29 @@ class StatusBarIcon {
         menu.addItem(NSMenuItem.separator())
 
         // 全部显示按钮，发送通知给 AppDelegate
-        menu.addItem(
-            NSMenuItem(title: "全部显示", action: #selector(showAll), keyEquivalent: "")
-        )
+        let showAllItem = NSMenuItem(title: "全部显示", action: #selector(showAll), keyEquivalent: "")
+        showAllItem.target = self
+        menu.addItem(showAllItem)
         // 全部隐藏按钮，发送通知给 AppDelegate
-        menu.addItem(
-            NSMenuItem(title: "全部隐藏", action: #selector(hideAll), keyEquivalent: "")
-        )
+        let hideAllItem = NSMenuItem(title: "全部隐藏", action: #selector(hideAll), keyEquivalent: "")
+        hideAllItem.target = self
+        menu.addItem(hideAllItem)
 
-        // 开机自启开关（将在 Task 11 中完善实现）
+        // 开机自启开关
         let launchItem = NSMenuItem(
             title: "开机自启",
             action: #selector(toggleLaunchAtLogin),
             keyEquivalent: ""
         )
+        launchItem.target = self
         launchItem.state = .off
         menu.addItem(launchItem)
 
         // 分隔线和退出按钮
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(
-            NSMenuItem(title: "退出", action: #selector(quitApp), keyEquivalent: "q")
-        )
+        let quitItem = NSMenuItem(title: "退出", action: #selector(quitApp), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
 
         // 将菜单绑定到状态栏项
         statusItem.menu = menu
@@ -160,6 +157,47 @@ class StatusBarIcon {
     /// 退出应用
     @objc private func quitApp() {
         NSApp.terminate(nil)
+    }
+
+    // MARK: - 图标绘制
+
+    /// 手动绘制交通灯图标
+    ///
+    /// trafficlight SF Symbol 在部分 macOS 版本不可用，
+    /// 使用 NSBezierPath 手动绘制红黄绿三色交通灯图标。
+    ///
+    /// - Returns: 18x18 像素的交通灯 NSImage
+    private static func trafficLightImage() -> NSImage {
+        let size: CGFloat = 18
+        let image = NSImage(size: NSSize(width: size, height: size))
+        image.lockFocus()
+
+        // 深色圆角背景
+        let bg = NSBezierPath(roundedRect: NSRect(x: 0.5, y: 0.5, width: 17, height: 17), xRadius: 4, yRadius: 4)
+        NSColor(white: 0.15, alpha: 1.0).setFill()
+        bg.fill()
+
+        // 三个灯：红(上)、黄(中)、绿(下)
+        let dotSize: CGFloat = 4
+        let centerX: CGFloat = 9
+        let positions: [(y: CGFloat, color: NSColor)] = [
+            (12.5, .systemRed),
+            (7.0,  .systemYellow),
+            (1.5,  .systemGreen),
+        ]
+        for pos in positions {
+            let dot = NSBezierPath(ovalIn: NSRect(
+                x: centerX - dotSize / 2,
+                y: pos.y,
+                width: dotSize,
+                height: dotSize
+            ))
+            pos.color.setFill()
+            dot.fill()
+        }
+
+        image.unlockFocus()
+        return image
     }
 }
 

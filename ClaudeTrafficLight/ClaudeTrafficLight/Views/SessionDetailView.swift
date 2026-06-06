@@ -65,10 +65,10 @@ struct SessionDetailView: View {
                 Button("切换到窗口") { activateHostApplication() }
                     .buttonStyle(.borderless)
                     .foregroundColor(.cyan)
-                Spacer()
-                Button("隐藏指示条") { onClose?() }
+                // 在项目工作目录打开终端窗口
+                Button("打开终端") { openTerminalAtWorkingDirectory() }
                     .buttonStyle(.borderless)
-                    .foregroundColor(.gray)
+                    .foregroundColor(.cyan)
             }
         }
         .padding(12)
@@ -145,6 +145,35 @@ struct SessionDetailView: View {
     private func openWorkingDirectory() {
         let url = URL(fileURLWithPath: session.workingDirectory)
         NSWorkspace.shared.open(url)
+    }
+
+    /// 在项目工作目录打开终端窗口
+    ///
+    /// 直接使用 macOS 自带 Terminal.app，通过 Process 调用 osascript
+    /// 打开新窗口并 cd 到工作目录。使用临时脚本文件避免引号嵌套转义问题。
+    /// Terminal.app 在所有 macOS 上都可用，无需检测。
+    private func openTerminalAtWorkingDirectory() {
+        let dir = session.workingDirectory
+        // 将 AppleScript 写入临时文件，避免复杂的引号转义
+        let script = """
+        tell application "Terminal"
+            do script "cd \(dir)"
+            activate
+        end tell
+        """
+        // 使用 Process 直接执行 osascript，通过 stdin 传入脚本
+        let process = Process()
+        let pipe = Pipe()
+        // 将脚本内容通过 stdin 管道传给 osascript
+        let scriptData = script.data(using: .utf8) ?? Data()
+        pipe.fileHandleForWriting.write(scriptData)
+        try? pipe.fileHandleForWriting.close()
+
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.standardInput = pipe
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
     }
 
     /// 激活 claude 进程所在的宿主应用窗口
