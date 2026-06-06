@@ -1,5 +1,6 @@
 import AppKit
 import ServiceManagement
+import SwiftUI
 
 /// 菜单栏图标管理器
 ///
@@ -27,6 +28,9 @@ class StatusBarIcon {
 
     /// 等待中会话数菜单项
     private let waitingItem: NSMenuItem
+
+    /// 统计分析窗口引用（弱引用，窗口关闭后自动释放）
+    private weak var statisticsWindow: NSWindow?
 
     // MARK: - 初始化
 
@@ -73,6 +77,11 @@ class StatusBarIcon {
 
         // 分隔线
         menu.addItem(NSMenuItem.separator())
+
+        // 查看统计信息按钮，打开原生 SwiftUI 统计分析窗口
+        let statsItem = NSMenuItem(title: "查看统计信息", action: #selector(openStatistics), keyEquivalent: "")
+        statsItem.target = self
+        menu.addItem(statsItem)
 
         // 全部显示按钮，发送通知给 AppDelegate
         let showAllItem = NSMenuItem(title: "全部显示", action: #selector(showAll), keyEquivalent: "")
@@ -124,6 +133,40 @@ class StatusBarIcon {
     }
 
     // MARK: - 菜单动作
+
+    /// 打开统计分析窗口
+    ///
+    /// 使用原生 SwiftUI 创建统计仪表盘窗口。
+    /// 若窗口已存在且可见，则直接前置；否则创建新窗口。
+    /// 窗口标题为"统计分析"，支持关闭、缩放和最小化。
+    @objc private func openStatistics() {
+        // 若窗口已存在且可见，直接前置
+        if let window = statisticsWindow, window.isVisible {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        // 创建 SwiftUI 统计视图
+        let statsView = StatisticsView()
+        let hostingController = NSHostingController(rootView: statsView)
+
+        // 创建原生窗口
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "📊 统计分析"
+        window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+        window.setContentSize(NSSize(width: 900, height: 600))
+        window.center()
+        window.setFrameAutosaveName("StatisticsWindow")
+        window.minSize = NSSize(width: 700, height: 450)
+
+        // 显示窗口并激活应用
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        // 保存窗口引用
+        statisticsWindow = window
+    }
 
     /// 发送全部显示通知
     ///

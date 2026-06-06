@@ -11,10 +11,10 @@ enum AppConstants {
     // MARK: - 进程扫描
 
     /// 进程扫描轮询间隔（秒）
-    static let pollInterval: TimeInterval = 5.0
+    static let pollInterval: TimeInterval = 3.0
 
     /// 判定 RUNNING 状态的 CPU 阈值（%）
-    static let runningCPUThreshold: Double = 3.0
+    static let runningCPUThreshold: Double = 2.5
 
     /// 状态切换防抖周期数（需要连续 N 个周期才切换）
     static let statusDebounceCount: Int = 2
