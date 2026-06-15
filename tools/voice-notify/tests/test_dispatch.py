@@ -67,5 +67,33 @@ class TestExtractPlainText(unittest.TestCase):
         self.assertEqual(dispatch.extract_plain_text(None), "")
 
 
+class TestAnalyzeLastAssistant(unittest.TestCase):
+    """analyze_last_assistant：读取 transcript，返回最后 assistant 纯文本。"""
+
+    FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+
+    def test_question_fixture(self):
+        path = os.path.join(self.FIXTURES, "transcript_question.jsonl")
+        text = dispatch.analyze_last_assistant(path)
+        self.assertIsNotNone(text)
+        self.assertIn("暗色模式", text)
+
+    def test_completed_fixture(self):
+        path = os.path.join(self.FIXTURES, "transcript_completed.jsonl")
+        text = dispatch.analyze_last_assistant(path)
+        self.assertIsNotNone(text)
+        self.assertIn("已完成", text)
+
+    def test_empty_fixture_returns_none(self):
+        path = os.path.join(self.FIXTURES, "transcript_empty.jsonl")
+        self.assertIsNone(dispatch.analyze_last_assistant(path))
+
+    def test_missing_file_returns_none(self):
+        self.assertIsNone(dispatch.analyze_last_assistant("/no/such/file.jsonl"))
+
+    def test_none_path_returns_none(self):
+        self.assertIsNone(dispatch.analyze_last_assistant(None))
+
+
 if __name__ == "__main__":
     unittest.main()

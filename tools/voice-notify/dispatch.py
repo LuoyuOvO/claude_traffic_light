@@ -69,3 +69,39 @@ def extract_plain_text(content):
     # 代码块被删后会留下空行，折叠连续空行为单个换行
     text = re.sub(r"\n{2,}", "\n", text)
     return text.strip()
+
+
+def analyze_last_assistant(transcript_path, tail_lines=50):
+    """读取 transcript jsonl，返回最后一条 assistant 消息的纯文本。
+
+    transcript 是每行一个 JSON 的对话记录。倒序扫描末尾 tail_lines 行，
+    取首个 type==assistant 且含可读文本的条目。任何异常返回 None（兜底）。
+    """
+    # 空路径或文件不存在，直接兜底返回 None
+    if not transcript_path or not os.path.exists(transcript_path):
+        return None
+    try:
+        with open(transcript_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()[-tail_lines:]
+    except Exception:
+        # 文件读取失败（权限/编码等），静默兜底
+        return None
+    # 倒序找最后一条 assistant 消息
+    for line in reversed(lines):
+        line = line.strip()
+        if not line:
+            # 跳过空行
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            # 单行 JSON 损坏，跳过继续找下一条
+            continue
+        if obj.get("type") == "assistant":
+            content = obj.get("message", {}).get("content", [])
+            text = extract_plain_text(content)
+            if text:
+                # 取最后一条可读 assistant 文本
+                return text
+    # 未找到任何可读 assistant 消息
+    return None
