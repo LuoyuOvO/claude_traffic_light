@@ -37,5 +37,35 @@ class TestLoadConfig(unittest.TestCase):
             self.assertEqual(cfg["stop_phrase"], "我已经完成")
 
 
+class TestExtractPlainText(unittest.TestCase):
+    """extract_plain_text：从 content 提取纯文本，剥除代码块与工具调用。"""
+
+    def test_string_content(self):
+        self.assertEqual(dispatch.extract_plain_text("hello"), "hello")
+
+    def test_list_text_blocks(self):
+        content = [{"type": "text", "text": "第一段"}, {"type": "text", "text": "第二段"}]
+        self.assertEqual(dispatch.extract_plain_text(content), "第一段\n第二段")
+
+    def test_ignores_tool_use_blocks(self):
+        content = [
+            {"type": "text", "text": "我来执行"},
+            {"type": "tool_use", "name": "Bash", "input": {}},
+        ]
+        self.assertEqual(dispatch.extract_plain_text(content), "我来执行")
+
+    def test_strips_code_fences(self):
+        content = [{"type": "text", "text": "代码如下：\n```python\nprint(1)\n```\n完成"}]
+        self.assertEqual(dispatch.extract_plain_text(content), "代码如下：\n完成")
+
+    def test_strips_inline_code(self):
+        content = [{"type": "text", "text": "用 `say` 命令"}]
+        self.assertEqual(dispatch.extract_plain_text(content), "用  命令")
+
+    def test_empty(self):
+        self.assertEqual(dispatch.extract_plain_text([]), "")
+        self.assertEqual(dispatch.extract_plain_text(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()

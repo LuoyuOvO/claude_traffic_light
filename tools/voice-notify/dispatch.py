@@ -8,6 +8,7 @@ Claude Code / Cursor 的 hook 事件触发本脚本，按事件类型解析出�
 
 import json
 import os
+import re
 import sys
 
 # 脚本所在目录（部署后为 ~/.claude/hooks/voice-notify/）
@@ -39,3 +40,32 @@ def load_config():
         # 配置缺失或损坏，静默用默认值
         pass
     return cfg
+
+
+def extract_plain_text(content):
+    """从 message.content 提取纯文本，剥除 ```代码块```、行内 `code` 与工具调用块。
+
+    content 可能是 str，也可能是 block 列表（含 type=text/tool_use/tool_result 等）。
+    """
+    # 字符串内容直接用
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, dict):
+                # 仅保留 text block，忽略 tool_use / tool_result
+                if block.get("type") == "text":
+                    parts.append(block.get("text", ""))
+            elif isinstance(block, str):
+                parts.append(block)
+        text = "\n".join(parts)
+    else:
+        return ""
+    # 剥除三引号代码块
+    text = re.sub(r"```[\s\S]*?```", "", text)
+    # 剥除行内代码
+    text = re.sub(r"`[^`]*`", "", text)
+    # 代码块被删后会留下空行，折叠连续空行为单个换行
+    text = re.sub(r"\n{2,}", "\n", text)
+    return text.strip()
