@@ -141,5 +141,34 @@ class TestSummarize(unittest.TestCase):
         self.assertEqual(dispatch.summarize(""), "")
 
 
+class TestFormatQuestions(unittest.TestCase):
+    """format_questions：把 AskUserQuestion 的 questions 转成播报文本。"""
+
+    def test_single_question_with_options(self):
+        questions = [{
+            "question": "用哪种暗色主题？",
+            "options": [{"label": "石墨黑"}, {"label": "深空灰"}],
+        }]
+        out = dispatch.format_questions(questions)
+        self.assertIn("需要你选择", out)
+        self.assertIn("用哪种暗色主题", out)
+        self.assertIn("石墨黑", out)
+        self.assertIn("深空灰", out)
+
+    def test_empty_questions(self):
+        self.assertEqual(dispatch.format_questions([]), "")
+        self.assertEqual(dispatch.format_questions(None), "")
+
+    def test_truncates_to_four_options(self):
+        questions = [{
+            "question": "选一个",
+            "options": [{"label": "A"}, {"label": "B"}, {"label": "C"},
+                        {"label": "D"}, {"label": "E"}],
+        }]
+        out = dispatch.format_questions(questions)
+        self.assertIn("A", out)
+        self.assertNotIn("E", out)  # 第5个被截断
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -145,3 +145,40 @@ def summarize(text, max_len=80):
     if len(seg) > max_len:
         seg = seg[-max_len:]
     return seg
+
+
+def format_questions(questions):
+    """把 AskUserQuestion 的 tool_input.questions 转成播报文本。
+
+    只取第一个问题（避免播报过长），最多列 4 个选项标签。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 6 — format_questions 会话语音播报，
+    结构化提取 AskUserQuestion 的 questions（含 options 标签），转成可播报短文本。</p>
+
+    @param questions AskUserQuestion 的 questions 列表，元素为 dict；空或 None 返回空串
+    @return 拼接好的播报文本；只取首个问题、选项最多 4 个
+    """
+    # 空列表或 None 直接返回空串
+    if not questions:
+        return ""
+    # 只取第一个问题，避免多问播报过长
+    q = questions[0]
+    # 兼容 dict 与非 dict 元素
+    question = q.get("question", "") if isinstance(q, dict) else str(q)
+    # 提取选项标签，最多 4 个
+    opts = q.get("options", []) if isinstance(q, dict) else []
+    labels = []
+    for opt in opts[:4]:
+        if isinstance(opt, dict):
+            # dict 取 label 字段
+            labels.append(opt.get("label", ""))
+        else:
+            # 非 dict 直接转字符串
+            labels.append(str(opt))
+    # 拼接问题主体
+    text = "需要你选择：" + question
+    # 选项用顿号连接，过滤空标签
+    opt_text = "、".join(l for l in labels if l)
+    if opt_text:
+        text += "。选项：" + opt_text
+    return text
