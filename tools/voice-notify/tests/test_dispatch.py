@@ -217,5 +217,35 @@ def patch_time(hhmm):
     return _FakeTime(hhmm)
 
 
+class TestIsDuplicate(unittest.TestCase):
+    """is_duplicate：同会话同文本 within 秒内重复返回 True，并写入 state。"""
+
+    def setUp(self):
+        # 每个用例用独立临时 state 目录，互不干扰
+        self._tmp = tempfile.TemporaryDirectory()
+        dispatch.STATE_DIR = self._tmp.name
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_first_call_not_duplicate(self):
+        self.assertFalse(dispatch.is_duplicate("sess1", "我已经完成", 3))
+
+    def test_same_text_within_window_is_duplicate(self):
+        dispatch.is_duplicate("sess1", "我已经完成", 3)
+        self.assertTrue(dispatch.is_duplicate("sess1", "我已经完成", 3))
+
+    def test_different_text_not_duplicate(self):
+        dispatch.is_duplicate("sess1", "我已经完成", 3)
+        self.assertFalse(dispatch.is_duplicate("sess1", "需要你的输入：X", 3))
+
+    def test_different_session_not_duplicate(self):
+        dispatch.is_duplicate("sess1", "我已经完成", 3)
+        self.assertFalse(dispatch.is_duplicate("sess2", "我已经完成", 3))
+
+    def test_none_session_not_duplicate(self):
+        self.assertFalse(dispatch.is_duplicate(None, "text", 3))
+
+
 if __name__ == "__main__":
     unittest.main()

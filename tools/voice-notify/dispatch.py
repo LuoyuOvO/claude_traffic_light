@@ -6,6 +6,7 @@ Claude Code / Cursor 的 hook 事件触发本脚本，按事件类型解析出�
 文本，再用 macOS `say` 异步播报。任何异常都静默 exit 0，绝不阻断会话。
 """
 
+import hashlib
 import json
 import os
 import re
@@ -212,3 +213,49 @@ def in_dnd_window(cfg):
     else:
         # 跨午夜窗口，如 22:00-08:00：晚于等于 start 或早于 end 即勿扰
         return now >= start or now < end
+
+
+def is_duplicate(session_id, text, within):
+    """防抖：同会话、同文本、within 秒内重复则返回 True，否则记录并返回 False。
+
+    state 文件 state/<session_id>.json 存上次播报的文本哈希与时间戳。
+    任何读写异常都静默兜底（返回 False），最多防抖失效，绝不阻断会话。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 8 — is_duplicate 同会话防抖去重，
+    按 session+text 哈希 + 时间戳判定 within 秒内是否重复播报。</p>
+
+    @param session_id 会话标识，None/空则不去重直接放行
+    @param text 待播报文本，参与 SHA1 哈希比对
+    @param within 去重窗口秒数，两次播报间隔小于该值且文本相同视为重复
+    @return True 表示 within 内重复、应抑制；False 表示可播报（并已写入本次记录）
+    """
+    # 无会话标识，无法去重，直接放行
+    if not session_id:
+        return False
+    # 确保 state 目录存在
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+    except Exception:
+        # 目录创建失败，放弃去重放行
+        return False
+    # state 文件名 = 会话标识.json
+    state_file = os.path.join(STATE_DIR, str(session_id) + ".json")
+    # 文本哈希，避免长文本落盘
+    text_hash = hashlib.sha1(text.encode("utf-8")).hexdigest()
+    now = time.time()
+    # 读上次记录，命中同哈希且在窗口内则判重
+    try:
+        with open(state_file, "r", encoding="utf-8") as f:
+            prev = json.load(f)
+        if prev.get("text_hash") == text_hash and (now - prev.get("ts", 0)) < within:
+            return True
+    except Exception:
+        # 首次或文件损坏，按无记录处理
+        pass
+    # 写本次记录（失败也无所谓，最多防抖失效）
+    try:
+        with open(state_file, "w", encoding="utf-8") as f:
+            json.dump({"text_hash": text_hash, "ts": now}, f)
+    except Exception:
+        pass
+    return False
