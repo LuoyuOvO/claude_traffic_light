@@ -28,6 +28,12 @@ DEFAULT_CONFIG = {
     "input_phrase": "需要你的输入：",
 }
 
+# 提问/等待交互的启发式关键词（命中其一即视为提问）
+QUESTION_HINTS = (
+    "？", "?", "请选择", "请确认", "请问", "是否",
+    "要不要", "你希望", "哪个", "选哪个", "选哪一个",
+)
+
 
 def load_config():
     """加载配置；用户 config.json 覆盖默认值，读取失败则用默认值。"""
@@ -105,3 +111,15 @@ def analyze_last_assistant(transcript_path, tail_lines=50):
                 return text
     # 未找到任何可读 assistant 消息
     return None
+
+
+def looks_like_question(text):
+    """启发式判断文本是否在提问/等待交互。
+
+    只检查末尾 200 字符（提问通常落在结尾）。诚实声明：非 100% 准确，
+    误判为「提问」顶多多播报一次，误判为「完成」顶多少一次提醒，可接受。
+    """
+    if not text:
+        return False
+    tail = text[-200:]
+    return any(hint in tail for hint in QUESTION_HINTS)

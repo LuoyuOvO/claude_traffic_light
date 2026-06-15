@@ -95,5 +95,29 @@ class TestAnalyzeLastAssistant(unittest.TestCase):
         self.assertIsNone(dispatch.analyze_last_assistant(None))
 
 
+class TestLooksLikeQuestion(unittest.TestCase):
+    """looks_like_question：启发式判断文本末尾是否在提问。"""
+
+    def test_chinese_question_mark(self):
+        self.assertTrue(dispatch.looks_like_question("你选哪个方案？"))
+
+    def test_question_hint_words(self):
+        self.assertTrue(dispatch.looks_like_question("请确认是否继续执行"))
+        self.assertTrue(dispatch.looks_like_question("要不要我顺便加上日志"))
+        self.assertTrue(dispatch.looks_like_question("你希望用哪种风格"))
+
+    def test_plain_statement(self):
+        self.assertFalse(dispatch.looks_like_question("已完成登录页修改，按钮已居中。"))
+        self.assertFalse(dispatch.looks_like_question("代码已提交。"))
+
+    def test_hint_only_at_tail(self):
+        # 提问词在开头、末尾是陈述 → 不算提问
+        self.assertFalse(dispatch.looks_like_question("请问这个词" + "。" * 250 + "不过算了，已完成。"))
+
+    def test_empty(self):
+        self.assertFalse(dispatch.looks_like_question(""))
+        self.assertFalse(dispatch.looks_like_question(None))
+
+
 if __name__ == "__main__":
     unittest.main()
