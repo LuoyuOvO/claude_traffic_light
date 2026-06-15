@@ -350,3 +350,56 @@ def resolve_text(event, data, cfg):
         return cfg.get("stop_phrase", "我已经完成")
 
     return None
+
+
+def main():
+    """入口：从 stdin 读 hook JSON、按 argv[1] 事件调度、异步播报。
+
+    任何异常都静默 exit 0 —— 本脚本绝不能阻断 Claude Code / Cursor 会话
+    （尤其 Claude Code 的 Stop hook 若 exit 2 会让 agent 继续跑）。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 11 — main 入口与会话语音播报 hooks
+    装配，读 stdin JSON、按 argv[1] 事件调度 resolve_text，经总开关/勿扰/防抖
+    三道闸门后 speak_async 异步播报，全程 try/except 兜底保证 exit 0 不阻断会话。</p>
+
+    @return 无返回值；任何路径最终都 sys.exit(0)
+    """
+    try:
+        try:
+            # 从 stdin 读取 hook 透传的 JSON 数据
+            data = json.load(sys.stdin)
+        except Exception:
+            # stdin 不是合法 JSON，静默退出
+            sys.exit(0)
+        # 缺少事件参数，静默退出
+        if len(sys.argv) < 2:
+            sys.exit(0)
+        event = sys.argv[1]
+
+        cfg = load_config()
+        # 总开关 / 勿扰时段 → 静默
+        if not cfg.get("enabled", True) or in_dnd_window(cfg):
+            sys.exit(0)
+
+        # 按事件类型解析播报文本
+        text = resolve_text(event, data, cfg)
+        # 无可播内容，静默退出
+        if not text:
+            sys.exit(0)
+
+        # session_id（Claude Code）或 conversation_id（Cursor）
+        session_id = data.get("session_id") or data.get("conversation_id") or "default"
+        # 同会话同文本防抖去重
+        if is_duplicate(session_id, text, cfg.get("debounce_seconds", 3)):
+            sys.exit(0)
+
+        # 异步播报，不阻塞 hook
+        speak_async(text, cfg)
+    except Exception:
+        # 兜底：任何未预期异常都不阻断会话
+        pass
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
