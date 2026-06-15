@@ -303,5 +303,37 @@ class TestResolveText(unittest.TestCase):
         self.assertIsNone(dispatch.resolve_text("???", {}, self.CFG))
 
 
+class TestSecurityHardening(unittest.TestCase):
+    """安全加固：非 list options 不逐字符误迭代；session_id 路径遍历被中和。"""
+
+    def setUp(self):
+        # 隔离 state 目录，避免污染真实 state
+        self._tmp = tempfile.TemporaryDirectory()
+        dispatch.STATE_DIR = self._tmp.name
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_format_questions_non_list_options(self):
+        # options 为字符串时不应逐字符当选项，应无选项输出
+        questions = [{"question": "选哪个？", "options": "ABCD"}]
+        out = dispatch.format_questions(questions)
+        self.assertIn("需要你选择", out)
+        self.assertIn("选哪个", out)
+        # 不应把 A/B/C/D 当作选项逐字列出
+        self.assertNotIn("选项", out)
+
+    def test_is_duplicate_session_id_path_traversal(self):
+        # 含 ../ 的 session_id 不应逃出 state 目录
+        evil = "../../etc/pwned"
+        dispatch.is_duplicate(evil, "text", 3)
+        # state 目录内只有 sanitize 后的安全文件名，目录外无写入
+        files = os.listdir(self._tmp.name)
+        self.assertEqual(len(files), 1)
+        self.assertTrue(files[0].endswith(".json"))
+        self.assertNotIn("/", files[0])
+        self.assertNotIn("..", files[0])
+
+
 if __name__ == "__main__":
     unittest.main()

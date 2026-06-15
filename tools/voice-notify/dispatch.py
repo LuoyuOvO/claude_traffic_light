@@ -168,8 +168,11 @@ def format_questions(questions):
     q = questions[0]
     # 兼容 dict 与非 dict 元素
     question = q.get("question", "") if isinstance(q, dict) else str(q)
-    # 提取选项标签，最多 4 个
+    # 提取选项标签，最多 4 个；防御：options 必须是 list（AskUserQuestion schema 保证），
+    # 若上游传入非 list（如脏数据的字符串）会逐字符误迭代，此处强制置空
     opts = q.get("options", []) if isinstance(q, dict) else []
+    if not isinstance(opts, list):
+        opts = []
     labels = []
     for opt in opts[:4]:
         if isinstance(opt, dict):
@@ -239,8 +242,10 @@ def is_duplicate(session_id, text, within):
     except Exception:
         # 目录创建失败，放弃去重放行
         return False
+    # 规范化会话标识：仅保留安全字符，防止路径分隔符（../ 等）导致文件写到 state 目录之外
+    safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", str(session_id))
     # state 文件名 = 会话标识.json
-    state_file = os.path.join(STATE_DIR, str(session_id) + ".json")
+    state_file = os.path.join(STATE_DIR, safe_id + ".json")
     # 文本哈希，避免长文本落盘
     text_hash = hashlib.sha1(text.encode("utf-8")).hexdigest()
     now = time.time()
