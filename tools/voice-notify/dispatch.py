@@ -308,3 +308,45 @@ def speak_async(text, cfg):
     cmd = build_say_command(text, cfg)
     # 后台执行，stdout/stderr 丢弃，不等待
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def resolve_text(event, data, cfg):
+    """按事件类型解析出要播报的文本；无内容返回 None（调用方据此跳过播报）。
+
+    会话语音播报的事件调度整合入口：把 Claude Code / Cursor 的 hook 事件
+    分派到对应的解析逻辑，复用前序各 helper，最终只产出一个播报文本字符串。
+    - notification：权限请求 / idle 等待等通知，直接播报 message 字段；
+    - pretool：PreToolUse(AskUserQuestion)，结构化提取问题与选项；
+    - stop：会话结束，读 transcript 判定「完成」还是「提问等待输入」。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 10 — resolve_text 整合事件调度，
+    按 notification/pretool/stop 三类事件复用已有 helpers（format_questions /
+    analyze_last_assistant / looks_like_question / summarize）产出播报文本，
+    无匹配事件返回 None，解析失败兜底为完成。</p>
+
+    @param event 事件类型字符串，如 "notification" / "pretool" / "stop"
+    @param data hook 透传的数据 dict，结构随事件类型不同
+    @param cfg 完整配置 dict，读取 stop_phrase / input_phrase（用于 stop 分支兜底）
+    @return 解析出的播报文本字符串；无匹配事件或无可播内容时返回 None
+    """
+    if event == "notification":
+        # Claude Code Notification：直接播报 message（权限请求 / idle 等待）
+        return data.get("message")
+
+    if event == "pretool":
+        # Claude Code PreToolUse(AskUserQuestion)：结构化提取问题与选项
+        tool_input = data.get("tool_input", {})
+        return format_questions(tool_input.get("questions", []))
+
+    if event == "stop":
+        # Claude Code Stop / Cursor stop：读 transcript 判定完成 vs 提问
+        transcript_path = data.get("transcript_path")
+        text = analyze_last_assistant(transcript_path)
+        if text is None:
+            # 解析失败兜底：视为完成
+            return cfg.get("stop_phrase", "我已经完成")
+        if looks_like_question(text):
+            return cfg.get("input_phrase", "需要你的输入：") + summarize(text, 80)
+        return cfg.get("stop_phrase", "我已经完成")
+
+    return None

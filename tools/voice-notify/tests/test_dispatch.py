@@ -266,5 +266,42 @@ class TestBuildSayCommand(unittest.TestCase):
         self.assertEqual(cmd, ["say", "hi"])
 
 
+class TestResolveText(unittest.TestCase):
+    """resolve_text：按事件类型调度出播报文本。"""
+
+    FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
+    CFG = dispatch.DEFAULT_CONFIG
+
+    def test_notification_uses_message(self):
+        data = {"message": "Claude needs your permission to use Bash"}
+        self.assertEqual(
+            dispatch.resolve_text("notification", data, self.CFG),
+            "Claude needs your permission to use Bash",
+        )
+
+    def test_pretool_uses_questions(self):
+        data = {"tool_input": {"questions": [{"question": "选A？", "options": [{"label": "A"}]}]}}
+        out = dispatch.resolve_text("pretool", data, self.CFG)
+        self.assertIn("需要你选择", out)
+        self.assertIn("选A", out)
+
+    def test_stop_completed_returns_stop_phrase(self):
+        data = {"transcript_path": os.path.join(self.FIXTURES, "transcript_completed.jsonl")}
+        self.assertEqual(dispatch.resolve_text("stop", data, self.CFG), "我已经完成")
+
+    def test_stop_question_returns_input_phrase_plus_summary(self):
+        data = {"transcript_path": os.path.join(self.FIXTURES, "transcript_question.jsonl")}
+        out = dispatch.resolve_text("stop", data, self.CFG)
+        self.assertTrue(out.startswith("需要你的输入："))
+        self.assertIn("暗色模式", out)
+
+    def test_stop_missing_transcript_fallback(self):
+        data = {"transcript_path": "/no/such.jsonl"}
+        self.assertEqual(dispatch.resolve_text("stop", data, self.CFG), "我已经完成")
+
+    def test_unknown_event_returns_none(self):
+        self.assertIsNone(dispatch.resolve_text("???", {}, self.CFG))
+
+
 if __name__ == "__main__":
     unittest.main()
