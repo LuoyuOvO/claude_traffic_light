@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -259,3 +260,51 @@ def is_duplicate(session_id, text, within):
     except Exception:
         pass
     return False
+
+
+def build_say_command(text, cfg):
+    """按配置构造 `say` 命令的参数列表（纯函数，便于测试）。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 9 — build_say_command 会话语音播报，
+    按 voice/rate 配置拼装 macOS say 命令参数，供 speak_async 异步播报调用。</p>
+
+    @param text 待播报文本，作为 say 命令最后一个位置参数
+    @param cfg 完整配置 dict，读取 voice/rate 两个可选字段
+    @return list[str]：say 命令的参数列表，如 ["say", "-v", "Tingting", "-r", "190", "文本"]
+    """
+    # 基础命令
+    cmd = ["say"]
+    # 配置了语音则加 -v
+    if cfg.get("voice"):
+        cmd += ["-v", str(cfg["voice"])]
+    # 配置了语速则加 -r
+    if cfg.get("rate"):
+        cmd += ["-r", str(cfg["rate"])]
+    # 文本作为最后一个位置参数
+    cmd.append(text)
+    return cmd
+
+
+def speak_async(text, cfg):
+    """异步调用 say 播报，不阻塞 hook；可选先打断上一句正在播放的 say。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 9 — speak_async 会话语音播报，
+    后台 fork say 进程播报，stdout/stderr 丢弃，interrupt 开启时先 pkill 同语音 say 避免堆积。</p>
+
+    @param text 待播报文本，空串则什么都不做
+    @param cfg 完整配置 dict，读取 interrupt 与 voice（用于 pkill 匹配）
+    @return 无返回值；进程在后台运行，调用方不等待
+    """
+    # 空文本无需播报
+    if not text:
+        return
+    # 打断正在播放的同语音 say，避免排队堆积
+    if cfg.get("interrupt"):
+        subprocess.Popen(
+            ["pkill", "-f", "say -v " + str(cfg.get("voice", "Tingting"))],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    # 按配置构造 say 命令
+    cmd = build_say_command(text, cfg)
+    # 后台执行，stdout/stderr 丢弃，不等待
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

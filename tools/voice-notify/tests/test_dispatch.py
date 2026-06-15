@@ -247,5 +247,24 @@ class TestIsDuplicate(unittest.TestCase):
         self.assertFalse(dispatch.is_duplicate(None, "text", 3))
 
 
+class TestBuildSayCommand(unittest.TestCase):
+    """build_say_command：按配置构造 say 命令参数列表。"""
+
+    def test_basic(self):
+        cfg = {"voice": "Tingting", "rate": 190}
+        cmd = dispatch.build_say_command("我已经完成", cfg)
+        self.assertEqual(cmd[0], "say")
+        self.assertIn("-v", cmd)
+        self.assertEqual(cmd[cmd.index("-v") + 1], "Tingting")
+        self.assertIn("-r", cmd)
+        self.assertEqual(cmd[cmd.index("-r") + 1], "190")
+        self.assertEqual(cmd[-1], "我已经完成")
+
+    def test_without_voice_and_rate(self):
+        cfg = {}
+        cmd = dispatch.build_say_command("hi", cfg)
+        self.assertEqual(cmd, ["say", "hi"])
+
+
 if __name__ == "__main__":
     unittest.main()
