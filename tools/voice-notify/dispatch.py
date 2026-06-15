@@ -123,3 +123,25 @@ def looks_like_question(text):
         return False
     tail = text[-200:]
     return any(hint in tail for hint in QUESTION_HINTS)
+
+
+def summarize(text, max_len=80):
+    """把长文本压缩成可播报的短摘要：取最后一个非空段、合并空白、截断到末尾 max_len 字。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 5 — summarize 会话语音播报，
+    取末段、压缩空白、截断到 max_len，便于 say 命令播报。</p>
+
+    @param text 原始长文本，可能含多段换行与多余空白
+    @return 压缩后的短摘要字符串；空输入返回空串
+    """
+    if not text:
+        return ""
+    # 取最后一个非空段（提问通常在末尾）
+    segments = [s.strip() for s in text.split("\n") if s.strip()]
+    seg = segments[-1] if segments else text
+    # 合并多余空白
+    seg = re.sub(r"\s+", " ", seg)
+    # 截断到末尾 max_len 字（提问词常落在末尾）
+    if len(seg) > max_len:
+        seg = seg[-max_len:]
+    return seg

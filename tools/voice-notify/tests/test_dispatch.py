@@ -119,5 +119,27 @@ class TestLooksLikeQuestion(unittest.TestCase):
         self.assertFalse(dispatch.looks_like_question(None))
 
 
+class TestSummarize(unittest.TestCase):
+    """summarize：取末段、压缩空白、截断到 max_len。"""
+
+    def test_takes_last_segment(self):
+        text = "第一行废话。\n第二行废话。\n你希望用哪个方案？"
+        self.assertIn("你希望用哪个方案", dispatch.summarize(text, 80))
+
+    def test_truncates_long_text(self):
+        text = "前缀" + "长" * 200 + "你选哪个？"
+        out = dispatch.summarize(text, 80)
+        self.assertLessEqual(len(out), 80)
+
+    def test_collapses_whitespace(self):
+        text = "请   确认\n   是否   继续"
+        out = dispatch.summarize(text, 80)
+        self.assertNotIn("\n", out)
+        self.assertNotIn("  ", out)
+
+    def test_empty(self):
+        self.assertEqual(dispatch.summarize(""), "")
+
+
 if __name__ == "__main__":
     unittest.main()
