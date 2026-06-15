@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 
 # 脚本所在目录（部署后为 ~/.claude/hooks/voice-notify/）
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -182,3 +183,32 @@ def format_questions(questions):
     if opt_text:
         text += "。选项：" + opt_text
     return text
+
+
+def in_dnd_window(cfg):
+    """判断当前时间是否落在勿扰（do-not-disturb）时段内。
+
+    支持跨午夜时段（如 22:00-08:00）。用 HH:MM 字符串比较即可满足精度需求。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 7 — in_dnd_window 会话语音播报，
+    按配置 dnd.start/dnd.end 判定当前是否勿扰，disabled 时直接放行。</p>
+
+    @param cfg 完整配置 dict，需含 dnd 子配置（enabled/start/end）
+    @return True 表示当前处于勿扰时段、应抑制播报；False 表示可播报
+    """
+    # 取出勿扰子配置，缺失则按空 dict 处理
+    dnd = cfg.get("dnd", {})
+    # 未启用勿扰，直接放行
+    if not dnd.get("enabled"):
+        return False
+    # 当前时间，HH:MM 字符串
+    now = time.strftime("%H:%M")
+    # 起止时间，缺省用 22:00 / 08:00
+    start = dnd.get("start", "22:00")
+    end = dnd.get("end", "08:00")
+    if start <= end:
+        # 同日窗口，如 12:00-14:00：落在 [start, end) 内即勿扰
+        return start <= now < end
+    else:
+        # 跨午夜窗口，如 22:00-08:00：晚于等于 start 或早于 end 即勿扰
+        return now >= start or now < end

@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 # 让测试能 import 同级目录的 dispatch
@@ -168,6 +169,52 @@ class TestFormatQuestions(unittest.TestCase):
         out = dispatch.format_questions(questions)
         self.assertIn("A", out)
         self.assertNotIn("E", out)  # 第5个被截断
+
+
+class TestInDndWindow(unittest.TestCase):
+    """in_dnd_window：跨午夜勿扰时段判定。"""
+
+    def test_disabled_returns_false(self):
+        cfg = {"dnd": {"enabled": False, "start": "22:00", "end": "08:00"}}
+        self.assertFalse(dispatch.in_dnd_window(cfg))
+
+    def test_cross_midnight_inside(self):
+        # 23:00 落在 22:00-08:00 内
+        cfg = {"dnd": {"enabled": True, "start": "22:00", "end": "08:00"}}
+        with patch_time("23:00"):
+            self.assertTrue(dispatch.in_dnd_window(cfg))
+        with patch_time("03:00"):
+            self.assertTrue(dispatch.in_dnd_window(cfg))
+
+    def test_cross_midnight_outside(self):
+        cfg = {"dnd": {"enabled": True, "start": "22:00", "end": "08:00"}}
+        with patch_time("10:00"):
+            self.assertFalse(dispatch.in_dnd_window(cfg))
+
+    def test_same_day_window(self):
+        cfg = {"dnd": {"enabled": True, "start": "12:00", "end": "14:00"}}
+        with patch_time("13:00"):
+            self.assertTrue(dispatch.in_dnd_window(cfg))
+        with patch_time("15:00"):
+            self.assertFalse(dispatch.in_dnd_window(cfg))
+
+
+class _FakeTime:
+    """临时替换 time.strftime，让 in_dnd_window 测试可控制「当前时间」。"""
+    def __init__(self, hhmm):
+        self._hhmm = hhmm
+        self._orig = time.strftime
+
+    def __enter__(self):
+        time.strftime = lambda fmt, *a: self._hhmm
+        return self
+
+    def __exit__(self, *a):
+        time.strftime = self._orig
+
+
+def patch_time(hhmm):
+    return _FakeTime(hhmm)
 
 
 if __name__ == "__main__":
