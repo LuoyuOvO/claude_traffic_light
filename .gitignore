@@ -1,1 +1,8 @@
 .gitnexus
+
+# Python 运行时产物
+__pycache__/
+*.pyc
+
+# voice-notify 防抖状态文件（运行时按会话生成）
+tools/voice-notify/state/
