@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 # 让测试能 import 同级目录的 dispatch
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -264,6 +265,43 @@ class TestBuildSayCommand(unittest.TestCase):
         cfg = {}
         cmd = dispatch.build_say_command("hi", cfg)
         self.assertEqual(cmd, ["say", "hi"])
+
+
+class TestSpeakAsyncPkillSync(unittest.TestCase):
+    """speak_async：interrupt 时 pkill 必须用 subprocess.run 同步执行且先于 say。
+
+    回归保护：早期实现把 pkill 与 say 都用异步 Popen 并发启动，pkill -f "say -v <voice>"
+    按命令行模糊匹配，会误杀同一次调用刚 fork 的新 say（returncode=-15 哑火 bug，表现
+    为「直接 say 能出声、经引擎触发却静音」）。修复后 pkill 改为同步 subprocess.run；
+    若有人改回 Popen，下列断言会失败（m_run.call_count 归零、m_popen.call_count 变 2）。
+    """
+
+    def test_interrupt_uses_synchronous_run_for_pkill(self):
+        # interrupt=True：pkill 经同步 subprocess.run、新 say 经 Popen
+        with patch("dispatch.subprocess.run") as m_run, patch("dispatch.subprocess.Popen") as m_popen:
+            dispatch.speak_async("文本", {"interrupt": True, "voice": "Tingting", "rate": 190})
+        # 回归点1：pkill 经同步 run（若改回 Popen 此处为 0）
+        self.assertEqual(m_run.call_count, 1)
+        run_cmd = m_run.call_args[0][0]
+        self.assertEqual(run_cmd[0], "pkill")
+        self.assertIn("say -v Tingting", run_cmd)
+        # 回归点2：新 say 经 Popen（若 pkill 也用 Popen，此处为 2）
+        self.assertEqual(m_popen.call_count, 1)
+        self.assertEqual(m_popen.call_args[0][0][0], "say")
+
+    def test_no_interrupt_skips_pkill(self):
+        # interrupt=False：不 pkill，仅 say
+        with patch("dispatch.subprocess.run") as m_run, patch("dispatch.subprocess.Popen") as m_popen:
+            dispatch.speak_async("文本", {"interrupt": False, "voice": "Tingting", "rate": 190})
+        self.assertEqual(m_run.call_count, 0)
+        self.assertEqual(m_popen.call_count, 1)
+
+    def test_empty_text_does_nothing(self):
+        # 空文本：既不 pkill 也不 say
+        with patch("dispatch.subprocess.run") as m_run, patch("dispatch.subprocess.Popen") as m_popen:
+            dispatch.speak_async("", {"interrupt": True})
+        self.assertEqual(m_run.call_count, 0)
+        self.assertEqual(m_popen.call_count, 0)
 
 
 class TestResolveText(unittest.TestCase):

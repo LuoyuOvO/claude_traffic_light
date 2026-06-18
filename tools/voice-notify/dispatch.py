@@ -293,19 +293,30 @@ def build_say_command(text, cfg):
 def speak_async(text, cfg):
     """异步调用 say 播报，不阻塞 hook；可选先打断上一句正在播放的 say。
 
-    <p><b>需求来源（用户输入摘要）</b>：Task 9 — speak_async 会话语音播报，
-    后台 fork say 进程播报，stdout/stderr 丢弃，interrupt 开启时先 pkill 同语音 say 避免堆积。</p>
+    interrupt 打断逻辑：先同步杀掉正在播放的旧 say（subprocess.run 等待 pkill
+    退出），再 Popen 新 say。早期实现里 pkill 与新 say 都用异步 Popen 并发启动，
+    pkill -f "say -v <voice>" 按命令行模糊匹配，会把同一次调用刚 fork 出来的新 say
+    （其命令行同样以 say -v <voice> 开头）一并 SIGTERM（returncode=-15），导致本次
+    播报哑火——表现为「直接 say 能出声、经引擎触发却静音」。改为同步 pkill 后，新 say
+    启动时 pkill 已退出，不会被误杀；连续触发时后一句仍能打断前一句。
+
+    <p><b>需求来源（用户输入摘要）</b>：Task 9 — speak_async 会话语音播报，后台 fork say
+    进程播报，stdout/stderr 丢弃，interrupt 开启时先 pkill 同语音 say 避免堆积。
+    本次实测修复：用户反馈「命令完成 / 等待输入播报听不到声音」，实测定位为 pkill 与新
+    say 异步并发，pkill 误杀新 say（SIGTERM -15）；已将 pkill 改为 subprocess.run 同步执行。</p>
 
     @param text 待播报文本，空串则什么都不做
     @param cfg 完整配置 dict，读取 interrupt 与 voice（用于 pkill 匹配）
-    @return 无返回值；进程在后台运行，调用方不等待
+    @return 无返回值；新 say 进程在后台运行，调用方不等待
     """
     # 空文本无需播报
     if not text:
         return
     # 打断正在播放的同语音 say，避免排队堆积
     if cfg.get("interrupt"):
-        subprocess.Popen(
+        # 必须同步等待 pkill 完成（旧 say 被终止）后再启动新 say：否则异步 pkill 会
+        # 按命令行模糊匹配把刚 fork 出来的新 say 一并 SIGTERM，导致本次播报哑火
+        subprocess.run(
             ["pkill", "-f", "say -v " + str(cfg.get("voice", "Tingting"))],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
