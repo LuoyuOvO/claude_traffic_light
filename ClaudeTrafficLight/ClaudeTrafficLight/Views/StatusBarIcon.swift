@@ -32,6 +32,9 @@ class StatusBarIcon {
     /// 统计分析窗口引用（弱引用，窗口关闭后自动释放）
     private weak var statisticsWindow: NSWindow?
 
+    /// voice-notify 语音播报配置存储（读写总开关 config.json 的 enabled）
+    private let voiceConfigStore = VoiceNotifyConfigStore()
+
     // MARK: - 初始化
 
     /// 创建菜单栏图标管理器
@@ -82,6 +85,13 @@ class StatusBarIcon {
         let statsItem = NSMenuItem(title: "查看统计信息", action: #selector(openStatistics), keyEquivalent: "")
         statsItem.target = self
         menu.addItem(statsItem)
+
+        // 语音播报开关（控制 voice-notify 会话播报总开关），紧跟「查看统计信息」之后
+        let voiceItem = NSMenuItem(title: "语音播报", action: #selector(toggleVoiceNotify), keyEquivalent: "")
+        voiceItem.target = self
+        // 初始勾选状态从 config.json 的 enabled 读取（单一数据源）
+        voiceItem.state = voiceConfigStore.isEnabled ? .on : .off
+        menu.addItem(voiceItem)
 
         // 全部显示按钮，发送通知给 AppDelegate
         let showAllItem = NSMenuItem(title: "全部显示", action: #selector(showAll), keyEquivalent: "")
@@ -194,6 +204,24 @@ class StatusBarIcon {
         } else {
             try? SMAppService.mainApp.register()
             menuItem.state = .on
+        }
+    }
+
+    /// 切换语音播报开关
+    ///
+    /// 翻转 voice-notify config.json 的 enabled 字段（单一数据源），
+    /// 引擎下次触发即实时生效。写入失败则不翻转菜单勾选状态，保持 UI 与磁盘一致。
+    ///
+    /// <p><b>需求来源（用户输入摘要）</b>：在「查看统计信息」下方新增语音播报开关，
+    /// 打开则播报、关闭则不播报；本 action 把开关翻转落到 voice-notify config.json。</p>
+    @objc private func toggleVoiceNotify() {
+        // 取到语音播报菜单项（通过 action 反查，与 toggleLaunchAtLogin 同款写法）
+        guard let menuItem = menu.items.first(where: { $0.action == #selector(toggleVoiceNotify) }) else { return }
+        // 目标值 = 当前状态取反
+        let target = !voiceConfigStore.isEnabled
+        // 写回 config.json，仅当成功才翻转勾选状态
+        if voiceConfigStore.setEnabled(target) {
+            menuItem.state = target ? .on : .off
         }
     }
 

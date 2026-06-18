@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "voice": "Tingting",
+  "rate": 190,
+  "interrupt": true,
+  "dnd": { "enabled": false, "start": "22:00", "end": "08:00" },
+  "debounce_seconds": 3,
+  "stop_phrase": "我已经完成",
+  "input_phrase": "需要你的输入："
+}

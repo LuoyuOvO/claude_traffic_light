@@ -1,0 +1,3 @@
+{"type":"user","message":{"role":"user","content":"加个暗色模式"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"好的。"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"你希望暗色模式的默认主题用哪个？石墨黑还是深空灰？"}]}}
